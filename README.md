@@ -114,6 +114,12 @@ adb shell settings put global http_proxy :0
 
 ---
 
+## FAQ
+
+- **При первой установке Google Play Защита может предложить проверить APK** — это нормально для новых open-source приложений вне Google Play, нажмите **«Всё равно установить»** (в меню **«Подробнее»**) или **«Проверить»**.
+
+---
+
 ## Сборка из исходников
 
 Репозиторий состоит из двух Gradle-модулей:
@@ -224,6 +230,12 @@ adb shell settings put global http_proxy 127.0.0.1:8899
 ```bash
 adb shell settings put global http_proxy :0
 ```
+
+---
+
+## FAQ
+
+- **Google Play Protect may ask to scan the APK on first install** — this is normal for new open-source apps sideloaded outside Google Play. Tap **Install anyway** (under **More details**) or **Scan app**.
 
 ---
 
