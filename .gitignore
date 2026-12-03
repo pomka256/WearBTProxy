@@ -1,0 +1,30 @@
+# Gradle & Build outputs
+.gradle/
+build/
+*/build/
+.kotlin/
+
+# IDE & Local config
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+local.properties
+
+# Keystores & secrets
+keystore/
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+!keystore.properties.example
+
+# Temporary logs & dumps
+*.txt
+logcat*
+
+# Release APK/AAB artifacts (upload via GitHub Releases)
+releases/
+*.apk
+*.aab

@@ -1,0 +1,243 @@
+[🇷🇺 Русский](#-wearbtproxy--bluetooth-http-прокси-для-wear-os-и-gemini-через-vpn-телефона-без-wi-fi) | [🇬🇧 English](#-wearbtproxy--wear-os-bluetooth-http-proxy-for-gemini-via-phones-vpn-without-wi-fi)
+
+---
+
+# 🇷🇺 WearBTProxy — Bluetooth HTTP-прокси для Wear OS и Gemini через VPN телефона (без Wi-Fi)
+
+[![Release](https://img.shields.io/github/v/release/pomka256/WearBTProxy?label=Release&color=38BDF8)](https://github.com/pomka256/WearBTProxy/releases/latest)
+[![Platform](https://img.shields.io/badge/Platform-Android%20%2B%20Wear%20OS-green)](https://github.com/pomka256/WearBTProxy/releases)
+[![License](https://img.shields.io/github/license/pomka256/WearBTProxy)](LICENSE)
+
+**WearBTProxy** — минималистичный открытый мост для **Samsung Galaxy Watch**, **Google Pixel Watch** и других часов на **Wear OS**, который направляет трафик системного HTTP-прокси часов в локальный VPN/прокси вашего смартфона исключительно по **Bluetooth** (через Wearable `ChannelClient`), **без Wi-Fi, без раздачи точки доступа (Mobile Hotspot) и без установки VPN-клиента на сами часы**.
+
+Решение создано специально для работы **Gemini / Google Ассистента** и других сетевых приложений на часах Wear OS в регионах с блокировками, когда вы пользуетесь мобильным интернетом и VPN на смартфоне (v2rayNG, Happ, NekoBox, Clash и др.).
+
+---
+
+## Зачем нужен WearBTProxy (сравнение с альтернативами)
+
+На смартфонах с активным VPN (TUN-интерфейс) стандартный Bluetooth-интернет Wear OS обычно идёт мимо VPN телефона или ломается на DNS/маршрутизации.
+
+| Подход | Работает по Bluetooth (4G/5G на телефоне) | Не сажает батарею как Wi-Fi Hotspot | Работает с Gemini на Wear OS | Нужен root на часах |
+| :--- | :---: | :---: | :---: | :---: |
+| **WearBTProxy (этот проект)** | ✅ Да (`ChannelClient`) | ✅ Да (`WakeLock` только на время запроса) | ✅ Да | ❌ Нет |
+| **Permanent Proxy / раздача IP телефона** | ⚠️ Требует Wi-Fi / локальную IP-сеть | ❌ Не работает на мобильном интернете без Hotspot | ⚠️ Нестабильно | ❌ Нет |
+| **Точка доступа (Mobile Hotspot) на телефоне** | ❌ Нет (Wi-Fi на часах) | ❌ Быстро разряжает и телефон, и часы | ✅ Да | ❌ Нет |
+| **VPN-клиент прямо на часах** | ⚠️ Двойной туннель, конфликты MTU | ❌ Постоянно держит CPU/сеть | ⚠️ Часто рвёт Bluetooth-связь | ❌ Нет |
+
+---
+
+## Как это работает
+
+```text
+[Gemini / Приложение на часах]
+        │  global http_proxy = 127.0.0.1:8899
+        ▼
+[WearBTProxy Watch (:wear)]  ──► 127.0.0.1:8899 (ServerSocket)
+        │
+        │  Bluetooth (Wearable ChannelClient: /wearbtproxy/http_proxy)
+        ▼
+[WearBTProxy Phone (:mobile)]
+        │
+        │  TCP 127.0.0.1:<выбранный порт>
+        ▼
+[VPN / Proxy на телефоне]  ──► v2rayNG / Happ (10809), NekoBox (2080), Clash (7890)
+        │
+        ▼
+[Интернет через мобильную сеть или Wi-Fi]
+```
+
+1. **На часах** лёгкий Foreground-сервис (`FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE`) слушает локальный сокет `127.0.0.1:8899`.
+2. Каждое TCP-соединение с часов передаётся на смартфон через **Wearable Data Layer `ChannelClient`**.
+3. **На телефоне** `WearableListenerService` принимает поток и пересылает его в `127.0.0.1:<port>` вашего VPN-клиента.
+4. Пока активных соединений нет, `WakeLock` полностью отпущен; через 20 секунд простоя телефонный сервис уходит в сон и пробуждается мгновенно при следующем запросе с часов.
+
+---
+
+## Поддерживаемые VPN-клиенты и пресеты портов
+
+В приложении **WearBTProxy** на телефоне есть готовые пресеты в одно нажатие, ввод произвольного порта (`1–65535`) и кнопка проверки доступности локального порта:
+
+| Приложение на телефоне | Порт по умолчанию | Где включить в VPN-клиенте |
+| :--- | :---: | :--- |
+| **v2rayNG / Happ** | `10809` | Настройки → Локальный порт HTTP-прокси (`10809`) |
+| **NekoBox / Matsuri** | `2080` | Настройки → Inbound / Socks+HTTP порт (`2080`) |
+| **Clash / Clash Meta / FlClash** | `7890` | Mixed Port (`7890`) или HTTP Port |
+| **Любой HTTP-прокси** | `8080` или свой порт | Укажите порт в приложении на телефоне и нажмите **Сохранить** |
+
+> **Важно:** В приложении на телефоне выберите порт, который ваш VPN-клиент слушает как **HTTP** или **Mixed (HTTP+SOCKS)** прокси (чистый SOCKS5 без HTTP `CONNECT` системный `global http_proxy` Wear OS не поддерживает).
+
+---
+
+## Быстрая установка и настройка
+
+### Шаг 1. Скачайте APK со страницы релизов
+Откройте [Releases](https://github.com/pomka256/WearBTProxy/releases/latest) и скачайте оба файла:
+- `WearBTProxy-Phone-v1.0.0.apk` — на **смартфон**;
+- `WearBTProxy-Watch-v1.0.0.apk` — на **часы Wear OS**.
+
+> Телефонное и часовое приложения подписаны одним ключом и имеют одинаковый `applicationId` (`com.wearbtproxy.app`) — это обязательное требование Google Play Services `ChannelClient` для обмена данными по Bluetooth.
+
+### Шаг 2. Установка на часы (через ADB или Wear Installer)
+Включите отладку на часах (**Настройки → О часах → ПО → 7 раз по номеру сборки**, затем **Для разработчиков → Отладка по ADB / Отладка по Wi-Fi**) и установите часовой APK:
+
+```bash
+adb connect <WATCH_IP>:<PORT>
+adb install -r WearBTProxy-Watch-v1.0.0.apk
+```
+
+### Шаг 3. Настройка на смартфоне
+1. Включите ваш VPN (например, v2rayNG, Happ, NekoBox или Clash).
+2. Откройте **WearBTProxy** на смартфоне.
+3. Убедитесь, что переключатель **Bluetooth-мост** включён.
+4. Выберите пресет порта вашего VPN-клиента (например, `10809`) и нажмите **Проверить порт** — должно появиться подтверждение доступности `127.0.0.1:<port>`.
+5. Нажмите **Отключить оптимизацию батареи**, чтобы Android не убивал сервис в фоне.
+
+### Шаг 4. Привязка системного прокси на часах (выполняется 1 раз)
+1. Откройте **WearBTProxy** на часах, нажмите **Запустить прокси** и **Без ограничений батареи**.
+2. Выполните с ПК по ADB (эти команды также можно скопировать прямо в приложении на телефоне):
+
+```bash
+adb shell settings put global private_dns_mode off
+adb shell settings delete global private_dns_specifier
+adb shell settings put global http_proxy 127.0.0.1:8899
+```
+
+3. На часах нажмите **Проверить мост** — при успехе отобразится `OK: HTTP/1.1 204 No Content`.
+
+### Как быстро отключить системный прокси на часах
+Если мост больше не нужен, сбросьте системный прокси командой:
+
+```bash
+adb shell settings put global http_proxy :0
+```
+
+---
+
+## Сборка из исходников
+
+Репозиторий состоит из двух Gradle-модулей:
+- `:mobile` — приложение-мост для Android-смартфона (Jetpack Compose, Material 3);
+- `:wear` — сервис и интерфейс для Wear OS.
+
+Для собственной релизной сборки с поддержкой Bluetooth `ChannelClient` оба модуля **обязательно** должны подписываться одним keystore:
+
+1. Скопируйте `keystore.properties.example` в `keystore/keystore.properties` и укажите свой `.jks`-ключ.
+2. Соберите оба APK:
+
+```bash
+./gradlew :mobile:assembleRelease :wear:assembleRelease
+```
+
+---
+
+<br>
+
+# 🇬🇧 WearBTProxy — Wear OS Bluetooth HTTP Proxy for Gemini via Phone's VPN (Without Wi-Fi)
+
+**WearBTProxy** is a lightweight, standalone open-source Bluetooth bridge for **Samsung Galaxy Watch**, **Google Pixel Watch**, and other **Wear OS** watches. It forwards Wear OS system HTTP proxy traffic over **Bluetooth** (`ChannelClient`) straight to a local VPN/proxy running on your paired Android phone — **no Wi-Fi, no Mobile Hotspot, and no VPN app needed on the watch**.
+
+Designed specifically to make **Gemini / Google Assistant** and other network-dependent Wear OS apps work reliably on cellular data through your phone's VPN (`v2rayNG`, `Happ`, `NekoBox`, `Clash`, etc.).
+
+---
+
+## Why WearBTProxy?
+
+| Method | Works over Bluetooth (Phone Cellular) | Battery-Friendly (No Hotspot) | Reliable with Wear OS Gemini | Requires Watch Root |
+| :--- | :---: | :---: | :---: | :---: |
+| **WearBTProxy (this project)** | ✅ Yes (`ChannelClient`) | ✅ Yes (`WakeLock` only while active) | ✅ Yes | ❌ No |
+| **Wi-Fi / LAN IP Proxy apps** | ❌ Breaks away from Wi-Fi | ❌ Needs Hotspot on cellular | ⚠️ Unstable | ❌ No |
+| **Phone Mobile Hotspot** | ❌ Uses watch Wi-Fi radio | ❌ Heavy battery drain on both | ✅ Yes | ❌ No |
+| **On-watch VPN app** | ⚠️ Double tunnel / MTU issues | ❌ Constant background load | ⚠️ Frequent disconnects | ❌ No |
+
+---
+
+## How It Works
+
+```text
+[Gemini / Watch App]
+        │  global http_proxy = 127.0.0.1:8899
+        ▼
+[WearBTProxy Watch (:wear)]  ──► 127.0.0.1:8899 (ServerSocket)
+        │
+        │  Bluetooth (Wearable ChannelClient: /wearbtproxy/http_proxy)
+        ▼
+[WearBTProxy Phone (:mobile)]
+        │
+        │  TCP 127.0.0.1:<configured port>
+        ▼
+[Phone VPN / Proxy Client]  ──► v2rayNG / Happ (10809), NekoBox (2080), Clash (7890)
+        │
+        ▼
+[Internet over Cellular or Wi-Fi]
+```
+
+- **Watch (`:wear`)**: Runs a `FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE` listening on `127.0.0.1:8899` and forwards every socket stream over Wearable `ChannelClient`.
+- **Phone (`:mobile`)**: Accepts incoming channels via `WearableListenerService` and pipes them to `127.0.0.1:<port>`. Automatically goes idle 20s after the last connection closes and only holds a partial `WakeLock` while connections are active.
+
+---
+
+## Supported VPN Clients & Port Presets
+
+The phone app comes with one-tap presets, custom port input (`1–65535`), and a built-in TCP reachability probe (`127.0.0.1:<port>`):
+
+| Phone VPN / Proxy App | Default Port | Notes |
+| :--- | :---: | :--- |
+| **v2rayNG / Happ** | `10809` | Local HTTP/Mixed inbound port |
+| **NekoBox / Matsuri** | `2080` | Local Mixed/HTTP port |
+| **Clash / Clash Meta / FlClash** | `7890` | Mixed or HTTP port |
+| **Custom HTTP Proxy** | `8080` or custom | Enter any port (`1–65535`) and tap **Сохранить / Save** |
+
+> Make sure your phone VPN client exposes an **HTTP** or **Mixed (HTTP+SOCKS)** proxy port on loopback (`127.0.0.1`). Android's `global http_proxy` setting uses HTTP / HTTP `CONNECT` rather than raw SOCKS5.
+
+---
+
+## Quick Setup
+
+### 1. Download APKs
+Download both APKs from the [Latest Release](https://github.com/pomka256/WearBTProxy/releases/latest):
+- `WearBTProxy-Phone-v1.0.0.apk` → install on your **Android phone**;
+- `WearBTProxy-Watch-v1.0.0.apk` → install on your **Wear OS watch** via ADB:
+
+```bash
+adb connect <WATCH_IP>:<PORT>
+adb install -r WearBTProxy-Watch-v1.0.0.apk
+```
+
+> Both APKs share the exact same `applicationId` (`com.wearbtproxy.app`) and signing certificate, which Wear OS Play Services requires for `ChannelClient`.
+
+### 2. Configure Phone & Watch
+1. Start your VPN app on the phone (v2rayNG, Happ, NekoBox, Clash, etc.).
+2. Open **WearBTProxy** on the phone, pick your VPN port preset (e.g. `10809`), tap **Test port**, and grant battery optimization exemption.
+3. Open **WearBTProxy** on the watch, tap **Start proxy**, and grant battery optimization exemption.
+4. Point the watch system HTTP proxy to `127.0.0.1:8899` via ADB (one-time setup):
+
+```bash
+adb shell settings put global private_dns_mode off
+adb shell settings delete global private_dns_specifier
+adb shell settings put global http_proxy 127.0.0.1:8899
+```
+
+5. Tap **Check bridge** on the watch — it should report `OK: HTTP/1.1 204 No Content`.
+
+### Disable Watch System Proxy
+```bash
+adb shell settings put global http_proxy :0
+```
+
+---
+
+## Building from Source
+
+1. Copy `keystore.properties.example` to `keystore/keystore.properties` and fill in your `.jks` signing credentials (both `:mobile` and `:wear` must be signed with the exact same key).
+2. Build both release APKs:
+
+```bash
+./gradlew :mobile:assembleRelease :wear:assembleRelease
+```
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
