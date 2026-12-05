@@ -1,6 +1,7 @@
 package com.wearbtproxy.app.proxy
 
 import com.google.android.gms.wearable.ChannelClient
+import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 
 class ProxyWearableListenerService : WearableListenerService() {
@@ -17,5 +18,12 @@ class ProxyWearableListenerService : WearableListenerService() {
         appSpecificErrorCode: Int
     ) {
         PhoneProxyCoordinator.onChannelClosed(channel)
+    }
+
+    override fun onMessageReceived(messageEvent: MessageEvent) {
+        if (messageEvent.path == PhoneProxyCoordinator.E2E_TEST_RESPONSE_PATH) {
+            val payload = messageEvent.data.toString(Charsets.UTF_8)
+            PhoneProxyCoordinator.onE2eTestResponse(payload)
+        }
     }
 }

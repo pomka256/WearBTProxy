@@ -4,6 +4,7 @@ import java.util.Properties
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 val keystorePropertiesFile = rootProject.file("keystore/keystore.properties")
@@ -22,8 +23,8 @@ android {
         applicationId = "com.wearbtproxy.app"
         minSdk = 30
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     signingConfigs {
@@ -58,7 +59,7 @@ android {
             variant.outputs
                 .map { it as BaseVariantOutputImpl }
                 .forEach { output ->
-                    output.outputFileName = "WearBTProxy-Watch-v1.0.0.apk"
+                    output.outputFileName = "WearBTProxy-Watch-v1.1.0.apk"
                 }
         }
     }
@@ -72,6 +73,10 @@ android {
         jvmTarget = "17"
     }
 
+    buildFeatures {
+        compose = true
+    }
+
     lint {
         checkReleaseBuilds = false
         abortOnError = false
@@ -79,7 +84,22 @@ android {
 }
 
 dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2024.09.03")
+    implementation(composeBom)
+
     implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.activity:activity-ktx:1.9.2")
+    implementation("androidx.activity:activity-compose:1.9.2")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
+
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.wear.compose:compose-material:1.4.1")
+    implementation("androidx.wear.compose:compose-foundation:1.4.1")
+
+    implementation("androidx.wear.tiles:tiles:1.4.1")
+    implementation("androidx.wear.protolayout:protolayout:1.2.1")
+    implementation("androidx.wear.protolayout:protolayout-material:1.2.1")
+    implementation("androidx.concurrent:concurrent-futures:1.2.0")
+
     implementation("com.google.android.gms:play-services-wearable:18.2.0")
 }

@@ -10,11 +10,14 @@ import java.util.concurrent.atomic.AtomicLong
 data class PhoneProxySnapshot(
     val activeConnections: Int = 0,
     val totalConnections: Long = 0L,
+    val fallbackConnections: Long = 0L,
     val bytesUp: Long = 0L,
     val bytesDown: Long = 0L,
     val keepAliveActive: Boolean = false,
     val connectedWatchName: String? = null,
-    val lastError: String? = null
+    val lastError: String? = null,
+    val e2eTestInProgress: Boolean = false,
+    val e2eTestResult: Pair<Boolean, String>? = null
 )
 
 object PhoneProxyState {
@@ -23,6 +26,7 @@ object PhoneProxyState {
 
     private val activeCounter = AtomicInteger(0)
     private val totalCounter = AtomicLong(0)
+    private val fallbackCounter = AtomicLong(0)
     private val upCounter = AtomicLong(0)
     private val downCounter = AtomicLong(0)
 
@@ -37,6 +41,11 @@ object PhoneProxyState {
             )
         }
         return active
+    }
+
+    fun onDirectFallbackUsed() {
+        val totalFallback = fallbackCounter.incrementAndGet()
+        _snapshot.update { it.copy(fallbackConnections = totalFallback, lastError = null) }
     }
 
     fun onConnectionClosed(): Int {
@@ -70,5 +79,13 @@ object PhoneProxyState {
 
     fun setError(message: String?) {
         _snapshot.update { it.copy(lastError = message) }
+    }
+
+    fun setE2eTestInProgress(inProgress: Boolean) {
+        _snapshot.update { it.copy(e2eTestInProgress = inProgress) }
+    }
+
+    fun setE2eTestResult(result: Pair<Boolean, String>?) {
+        _snapshot.update { it.copy(e2eTestInProgress = false, e2eTestResult = result) }
     }
 }

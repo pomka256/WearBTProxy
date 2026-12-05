@@ -15,6 +15,8 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.tasks.Tasks
+import com.google.android.gms.wearable.CapabilityClient
+import com.google.android.gms.wearable.CapabilityInfo
 import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.Wearable
@@ -42,6 +44,7 @@ class WatchProxyService : Service() {
     private var acceptThread: Thread? = null
     private lateinit var executor: ExecutorService
     private lateinit var channelClient: ChannelClient
+    private lateinit var capabilityClient: CapabilityClient
     private val activeChannels = ConcurrentHashMap<ChannelClient.Channel, Socket>()
     private val activeSockets = ConcurrentHashMap.newKeySet<Socket>()
 
@@ -65,11 +68,30 @@ class WatchProxyService : Service() {
         }
     }
 
+    private val capabilityListener = CapabilityClient.OnCapabilityChangedListener { info: CapabilityInfo ->
+        executor.execute {
+            val capNode = info.nodes.firstOrNull { it.isNearby } ?: info.nodes.firstOrNull()
+            val resolved = capNode ?: SystemProxyManager.findConnectedPhoneNode(applicationContext)
+            cachedNodeId = resolved?.id
+            cachedNodeAtMs = System.currentTimeMillis()
+            ProxyState.setConnectedNode(resolved?.displayName)
+            SystemProxyManager.syncForPeerAndServiceState(
+                context = applicationContext,
+                isPeerConnected = resolved != null,
+                isServiceRunning = running.get()
+            )
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         executor = Executors.newCachedThreadPool()
         channelClient = Wearable.getChannelClient(this)
         channelClient.registerChannelCallback(channelCallback)
+        capabilityClient = Wearable.getCapabilityClient(this)
+        runCatching {
+            capabilityClient.addListener(capabilityListener, ProxyConfig.PHONE_CAPABILITY)
+        }
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
         wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "WearBTProxy:WearProxy")?.apply {
             setReferenceCounted(false)
@@ -87,6 +109,7 @@ class WatchProxyService : Service() {
         ProxyConfig.setEnabled(this, true)
         startAsForeground()
         ensureServerStarted()
+        syncPeerStateAsync()
         return START_STICKY
     }
 
@@ -95,9 +118,14 @@ class WatchProxyService : Service() {
     override fun onDestroy() {
         stopServer()
         runCatching { channelClient.unregisterChannelCallback(channelCallback) }
+        runCatching { capabilityClient.removeListener(capabilityListener) }
         executor.shutdownNow()
         releaseWakeLock()
         ProxyState.setRunning(false)
+        SystemProxyManager.syncForPeerAndServiceState(
+            context = applicationContext,
+            isServiceRunning = false
+        )
         super.onDestroy()
     }
 
@@ -165,6 +193,20 @@ class WatchProxyService : Service() {
             .build()
     }
 
+    private fun syncPeerStateAsync() {
+        executor.execute {
+            val node = SystemProxyManager.findConnectedPhoneNode(applicationContext)
+            cachedNodeId = node?.id
+            cachedNodeAtMs = System.currentTimeMillis()
+            ProxyState.setConnectedNode(node?.displayName)
+            SystemProxyManager.syncForPeerAndServiceState(
+                context = applicationContext,
+                isPeerConnected = node != null,
+                isServiceRunning = running.get()
+            )
+        }
+    }
+
     private fun ensureServerStarted() {
         if (!running.compareAndSet(false, true)) return
         acceptThread = Thread({ runAcceptLoop() }, "WearProxyAccept").apply {
@@ -186,6 +228,10 @@ class WatchProxyService : Service() {
         acceptThread?.interrupt()
         acceptThread = null
         ProxyState.setRunning(false)
+        SystemProxyManager.syncForPeerAndServiceState(
+            context = applicationContext,
+            isServiceRunning = false
+        )
     }
 
     private fun runAcceptLoop() {
@@ -203,6 +249,10 @@ class WatchProxyService : Service() {
             serverSocket = server
             ProxyState.setRunning(true)
             ProxyState.setError(null)
+            SystemProxyManager.syncForPeerAndServiceState(
+                context = applicationContext,
+                isServiceRunning = true
+            )
             Log.i(TAG, "Listening on ${ProxyConfig.LOCAL_HOST}:${ProxyConfig.LOCAL_PORT}")
 
             while (running.get() && !server.isClosed) {
@@ -222,6 +272,10 @@ class WatchProxyService : Service() {
             Log.e(TAG, "Proxy server failed", e)
             ProxyState.setError("Ошибка порта ${ProxyConfig.LOCAL_PORT}: ${e.message}")
             ProxyState.setRunning(false)
+            SystemProxyManager.syncForPeerAndServiceState(
+                context = applicationContext,
+                isServiceRunning = false
+            )
         } finally {
             running.set(false)
             closeQuietly(serverSocket)
@@ -242,10 +296,16 @@ class WatchProxyService : Service() {
 
         try {
             clientSocket.tcpNoDelay = true
+            clientSocket.soTimeout = CLIENT_SO_TIMEOUT_MS
             val node = resolvePhoneNode()
             if (node == null) {
                 ProxyState.setConnectedNode(null)
                 ProxyState.setError("Нет подключённого телефона")
+                SystemProxyManager.syncForPeerAndServiceState(
+                    context = applicationContext,
+                    isPeerConnected = false,
+                    isServiceRunning = running.get()
+                )
                 sendBadGateway(clientSocket, "Phone node not connected")
                 return
             }
@@ -332,11 +392,13 @@ class WatchProxyService : Service() {
 
     private fun resolvePhoneNode(forceRefresh: Boolean = false): Node? {
         val now = System.currentTimeMillis()
-        val nodes = Tasks.await(
-            Wearable.getNodeClient(this).connectedNodes,
-            5,
-            TimeUnit.SECONDS
-        )
+        val nodes = runCatching {
+            Tasks.await(
+                Wearable.getNodeClient(this).connectedNodes,
+                5,
+                TimeUnit.SECONDS
+            )
+        }.getOrNull().orEmpty()
         if (nodes.isEmpty()) {
             cachedNodeId = null
             return null
@@ -410,6 +472,7 @@ class WatchProxyService : Service() {
         private const val BUFFER_SIZE = 32 * 1024
         private const val OPEN_TIMEOUT_SEC = 10L
         private const val NODE_CACHE_TTL_MS = 10_000L
+        private const val CLIENT_SO_TIMEOUT_MS = 120_000
         private const val HALF_CLOSE_TIMEOUT_MS = 15_000
 
         const val ACTION_START = "com.wearbtproxy.wear.ACTION_START"

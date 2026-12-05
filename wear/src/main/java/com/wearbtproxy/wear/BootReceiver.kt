@@ -11,6 +11,11 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 if (ProxyConfig.isEnabled(context)) {
                     WatchProxyService.start(context)
+                } else {
+                    SystemProxyManager.syncForPeerAndServiceState(
+                        context = context,
+                        isServiceRunning = false
+                    )
                 }
             }
         }

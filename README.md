@@ -94,16 +94,20 @@ adb install -r WearBTProxy-Watch-v1.0.0.apk
 5. Нажмите **Отключить оптимизацию батареи**, чтобы Android не убивал сервис в фоне.
 
 ### Шаг 4. Привязка системного прокси на часах (выполняется 1 раз)
-1. Откройте **WearBTProxy** на часах, нажмите **Запустить прокси** и **Без ограничений батареи**.
+1. Откройте **WearBTProxy** на часах, нажмите **Запустить прокси** и **Без ограничений батареи** (при желании добавьте плитку **WearBTProxy** в карусель плиток на часах).
 2. Выполните с ПК по ADB (эти команды также можно скопировать прямо в приложении на телефоне):
 
 ```bash
 adb shell settings put global private_dns_mode off
 adb shell settings delete global private_dns_specifier
 adb shell settings put global http_proxy 127.0.0.1:8899
+
+# Опционально: разрешить авто-включение прокси и авто-сброс (:0) при разрыве Bluetooth
+adb shell pm grant com.wearbtproxy.app android.permission.WRITE_SECURE_SETTINGS
 ```
 
-3. На часах нажмите **Проверить мост** — при успехе отобразится `OK: HTTP/1.1 204 No Content`.
+3. На часах нажмите **Проверить мост** (или **Тест соединения через часы** на телефоне) — при успехе отобразится `Успешно • <ms> мс (HTTPS 204)`.
+4. На телефоне при желании можно включить **«Прямой выход, если порт VPN недоступен»**, чтобы часы не теряли сеть при выключенном VPN на телефоне.
 
 ### Как быстро отключить системный прокси на часах
 Если мост больше не нужен, сбросьте системный прокси командой:
@@ -116,6 +120,8 @@ adb shell settings put global http_proxy :0
 
 ## FAQ
 
+- **Ошибка `ECONNREFUSED` на порту `8899` (на часах)** — не запущен прокси на самих часах: сначала нажмите **«Запустить прокси»** в приложении на часах, а затем **«Проверить мост»**.
+- **Ошибка `ECONNREFUSED` на порту `10809` (на телефоне)** — выключен VPN-клиент на телефоне или не открыт его локальный HTTP-порт. Проверьте, что VPN подключён и слушает выбранный порт на `127.0.0.1` (например, в Happ перезапустите VPN после смены настроек и при необходимости отключите *«Разрешить подключения из LAN»* — для моста он не нужен).
 - **При первой установке Google Play Защита может предложить проверить APK** — это нормально для новых open-source приложений вне Google Play, нажмите **«Всё равно установить»** (в меню **«Подробнее»**) или **«Проверить»**.
 
 ---
@@ -215,16 +221,20 @@ adb install -r WearBTProxy-Watch-v1.0.0.apk
 ### 2. Configure Phone & Watch
 1. Start your VPN app on the phone (v2rayNG, Happ, NekoBox, Clash, etc.).
 2. Open **WearBTProxy** on the phone, pick your VPN port preset (e.g. `10809`), tap **Test port**, and grant battery optimization exemption.
-3. Open **WearBTProxy** on the watch, tap **Start proxy**, and grant battery optimization exemption.
+3. Open **WearBTProxy** on the watch, tap **Start proxy**, and grant battery optimization exemption (you can also add the **WearBTProxy** Wear OS Tile for one-tap control).
 4. Point the watch system HTTP proxy to `127.0.0.1:8899` via ADB (one-time setup):
 
 ```bash
 adb shell settings put global private_dns_mode off
 adb shell settings delete global private_dns_specifier
 adb shell settings put global http_proxy 127.0.0.1:8899
+
+# Optional: allow automatic http_proxy toggle & reset (:0) when Bluetooth disconnects
+adb shell pm grant com.wearbtproxy.app android.permission.WRITE_SECURE_SETTINGS
 ```
 
-5. Tap **Check bridge** on the watch — it should report `OK: HTTP/1.1 204 No Content`.
+5. Tap **Check bridge** on the watch (or **Тест соединения через часы** on the phone) — it should report `Успешно • <ms> мс (HTTPS 204)`.
+6. Optionally enable direct fallback on the phone so the watch stays online directly through the phone when the VPN port is off.
 
 ### Disable Watch System Proxy
 ```bash
@@ -235,6 +245,8 @@ adb shell settings put global http_proxy :0
 
 ## FAQ
 
+- **`ECONNREFUSED` on port `8899` (on the watch)** — the local proxy service on the watch is stopped. Tap **Start proxy** on the watch first, then run the bridge check.
+- **`ECONNREFUSED` on port `10809` (on the phone)** — your VPN client on the phone is off or its local HTTP inbound port is not listening on `127.0.0.1`. Verify the VPN is connected and exposes an HTTP/Mixed port (for example, in Happ restart the VPN after changing settings and disable *Allow LAN Connections*, which is not needed for WearBTProxy).
 - **Google Play Protect may ask to scan the APK on first install** — this is normal for new open-source apps sideloaded outside Google Play. Tap **Install anyway** (under **More details**) or **Scan app**.
 
 ---

@@ -28,14 +28,17 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.Wearable
 import com.wearbtproxy.app.data.ProxyPreferences
+import com.wearbtproxy.app.proxy.PhoneProxyCoordinator
 import com.wearbtproxy.app.proxy.PhoneProxyState
 import com.wearbtproxy.app.ui.WearBtProxyScreen
 import com.wearbtproxy.app.ui.theme.WearBtProxyTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {
@@ -73,6 +76,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 WearBtProxyScreen(
+                    appPackageName = packageName,
                     config = config,
                     proxySnapshot = proxySnapshot,
                     localPortProbeResult = probeResult,
@@ -83,6 +87,18 @@ class MainActivity : ComponentActivity() {
                         scope.launch {
                             snackbarHostState.showSnackbar(
                                 if (enabled) "Bluetooth-мост включён" else "Bluetooth-мост отключён"
+                            )
+                        }
+                    },
+                    onToggleDirectFallback = { enabled ->
+                        ProxyPreferences.setDirectFallbackEnabled(this, enabled)
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                if (enabled) {
+                                    "Прямой выход при недоступном VPN включён"
+                                } else {
+                                    "Прямой выход при недоступном VPN отключён"
+                                }
                             )
                         }
                     },
@@ -98,17 +114,22 @@ class MainActivity : ComponentActivity() {
                             probeResult = probeLocalSocket(port)
                         }
                     },
+                    onRunWatchE2eTest = {
+                        scope.launch {
+                            PhoneProxyCoordinator.runWatchE2eTest(this@MainActivity)
+                        }
+                    },
                     onRefreshWatchNode = {
                         scope.launch { refreshConnectedWatch() }
                     },
                     onRequestBatteryOptimizationClick = {
                         requestBatteryExemption()
                     },
-                    onCopyAdbCommandsClick = { commands ->
+                    onCopyAdbCommandsClick = { label, commands ->
                         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                         clipboard?.setPrimaryClip(ClipData.newPlainText("WearBTProxy ADB", commands))
                         scope.launch {
-                            snackbarHostState.showSnackbar("Команды ADB скопированы")
+                            snackbarHostState.showSnackbar("$label скопированы")
                         }
                     }
                 )
@@ -124,7 +145,16 @@ class MainActivity : ComponentActivity() {
                 }
                 true to "OK: локальный прокси отвечает на 127.0.0.1:$port"
             }.getOrElse { e ->
-                false to "Порт 127.0.0.1:$port недоступен (${e.message ?: "проверьте VPN-клиент"})"
+                val msg = e.message.orEmpty()
+                val friendly = when {
+                    e is ConnectException || msg.contains("ECONNREFUSED", ignoreCase = true) ->
+                        "Порт 127.0.0.1:$port недоступен — проверьте, включён ли VPN и локальный HTTP-порт"
+                    e is SocketTimeoutException ->
+                        "Таймаут подключения к 127.0.0.1:$port — проверьте VPN-клиент"
+                    else ->
+                        "Порт 127.0.0.1:$port недоступен (${msg.ifBlank { "проверьте VPN-клиент" }})"
+                }
+                false to friendly
             }
         }
     }

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">WearBTProxy</string>
+    <string name="tile_label">WearBTProxy</string>
+    <string name="tile_description">Статус и переключение Bluetooth-прокси</string>
 </resources>

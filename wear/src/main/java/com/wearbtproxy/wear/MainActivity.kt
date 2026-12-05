@@ -2,218 +2,194 @@ package com.wearbtproxy.wear
 
 import android.annotation.SuppressLint
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import android.view.Gravity
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import com.google.android.gms.tasks.Tasks
-import com.google.android.gms.wearable.Wearable
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.material.Chip
+import androidx.wear.compose.material.ChipDefaults
+import androidx.wear.compose.material.Colors
+import androidx.wear.compose.material.Icon
+import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material.PositionIndicator
+import androidx.wear.compose.material.Scaffold
+import androidx.wear.compose.material.Switch
+import androidx.wear.compose.material.SwitchDefaults
+import androidx.wear.compose.material.Text
+import androidx.wear.compose.material.TimeText
+import androidx.wear.compose.material.ToggleChip
+import androidx.wear.compose.material.ToggleChipDefaults
+import androidx.wear.compose.material.Vignette
+import androidx.wear.compose.material.VignettePosition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.net.InetSocketAddress
-import java.net.Socket
 import java.util.Locale
-import java.util.concurrent.TimeUnit
+
+private val GraphiteBg = Color(0xFF111113)
+private val GraphiteSurface = Color(0xFF19191D)
+private val GraphiteSurfaceHigh = Color(0xFF212127)
+private val GraphiteStroke = Color(0xFF2A2A30)
+private val TextPrimary = Color(0xFFF4F4F5)
+private val TextSecondary = Color(0xFFA1A1AA)
+private val AccentBlue = Color(0xFF38BDF8)
+private val StatusSuccess = Color(0xFF6EE7B7)
+private val StatusError = Color(0xFFFCA5A5)
+
+private val WearGraphiteColors = Colors(
+    primary = AccentBlue,
+    primaryVariant = AccentBlue,
+    secondary = StatusSuccess,
+    secondaryVariant = StatusSuccess,
+    background = GraphiteBg,
+    surface = GraphiteSurface,
+    error = StatusError,
+    onPrimary = GraphiteBg,
+    onSecondary = GraphiteBg,
+    onBackground = TextPrimary,
+    onSurface = TextPrimary,
+    onSurfaceVariant = TextSecondary,
+    onError = GraphiteBg
+)
 
 class MainActivity : ComponentActivity() {
-
-    private lateinit var statusText: TextView
-    private lateinit var nodeText: TextView
-    private lateinit var statsText: TextView
-    private lateinit var checkText: TextView
-    private lateinit var toggleButton: Button
-    private lateinit var testButton: Button
-    private lateinit var batteryButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val root = ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#111113"))
-            isFillViewport = true
-        }
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(32, 44, 32, 60)
-        }
-
-        val titleText = TextView(this).apply {
-            text = "WearBTProxy"
-            textSize = 16f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#38BDF8"))
-            gravity = Gravity.CENTER
-        }
-
-        statusText = TextView(this).apply {
-            textSize = 13f
-            setTextColor(Color.parseColor("#F4F4F5"))
-            gravity = Gravity.CENTER
-            setPadding(0, 10, 0, 4)
-        }
-
-        nodeText = TextView(this).apply {
-            textSize = 12f
-            setTextColor(Color.parseColor("#A1A1AA"))
-            gravity = Gravity.CENTER
-            setPadding(0, 2, 0, 6)
-        }
-
-        statsText = TextView(this).apply {
-            textSize = 11f
-            setTextColor(Color.parseColor("#38BDF8"))
-            gravity = Gravity.CENTER
-            setPadding(0, 2, 0, 12)
-        }
-
-        toggleButton = Button(this).apply {
-            textSize = 12f
-            setOnClickListener {
-                if (ProxyState.snapshot.value.isRunning) {
-                    WatchProxyService.stop(this@MainActivity)
-                } else {
-                    WatchProxyService.start(this@MainActivity)
-                }
-            }
-        }
-
-        testButton = Button(this).apply {
-            text = "Проверить мост"
-            textSize = 12f
-            setOnClickListener { runEndToEndTest() }
-        }
-
-        batteryButton = Button(this).apply {
-            text = "Без ограничений батареи"
-            textSize = 11f
-            setOnClickListener { requestBatteryExemption() }
-        }
-
-        checkText = TextView(this).apply {
-            textSize = 11f
-            setTextColor(Color.parseColor("#6EE7B7"))
-            gravity = Gravity.CENTER
-            setPadding(0, 10, 0, 0)
-        }
-
-        container.addView(titleText)
-        container.addView(statusText)
-        container.addView(nodeText)
-        container.addView(statsText)
-        container.addView(toggleButton)
-        container.addView(testButton)
-        container.addView(batteryButton)
-        container.addView(checkText)
-        root.addView(container)
-        setContentView(root)
-
         if (ProxyConfig.isEnabled(this)) {
             WatchProxyService.start(this)
         }
+        SystemProxyManager.refreshState(this)
 
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                refreshConnectedNode()
-                ProxyState.snapshot.collect { snap ->
-                    renderSnapshot(snap)
-                }
-            }
-        }
-    }
+        setContent {
+            MaterialTheme(colors = WearGraphiteColors) {
+                val snapshot by ProxyState.snapshot.collectAsState()
+                val scope = rememberCoroutineScope()
+                val lifecycleOwner = LocalLifecycleOwner.current
 
-    override fun onResume() {
-        super.onResume()
-        updateBatteryButtonVisibility()
-        lifecycleScope.launch { refreshConnectedNode() }
-    }
+                var isIgnoringBattery by remember { mutableStateOf(checkIgnoringBattery()) }
+                var testingBridge by remember { mutableStateOf(false) }
 
-    private fun renderSnapshot(snap: ProxyStatusSnapshot) {
-        statusText.text = if (snap.isRunning) {
-            "Активен: ${ProxyConfig.LOCAL_HOST}:${ProxyConfig.LOCAL_PORT}"
-        } else {
-            "Остановлен"
-        }
-        statusText.setTextColor(
-            if (snap.isRunning) Color.parseColor("#6EE7B7") else Color.parseColor("#FCA5A5")
-        )
-        nodeText.text = "Телефон: ${snap.connectedNodeName ?: "не найден"}"
-        statsText.text = "Активных: ${snap.activeConnections} | Всего: ${snap.totalConnections}\n" +
-            "↑ ${formatBytes(snap.bytesUp)}  ↓ ${formatBytes(snap.bytesDown)}"
-        toggleButton.text = if (snap.isRunning) "Остановить прокси" else "Запустить прокси"
-
-        val note = snap.lastCheckMessage ?: snap.lastError
-        checkText.text = note ?: ""
-        checkText.setTextColor(
-            if (snap.lastError != null && snap.lastCheckMessage == null) {
-                Color.parseColor("#FCA5A5")
-            } else {
-                Color.parseColor("#6EE7B7")
-            }
-        )
-    }
-
-    private suspend fun refreshConnectedNode() {
-        val name = withContext(Dispatchers.IO) {
-            runCatching {
-                val nodes = Tasks.await(
-                    Wearable.getNodeClient(this@MainActivity).connectedNodes,
-                    4,
-                    TimeUnit.SECONDS
-                )
-                (nodes.firstOrNull { it.isNearby } ?: nodes.firstOrNull())?.displayName
-            }.getOrNull()
-        }
-        ProxyState.setConnectedNode(name)
-    }
-
-    private fun runEndToEndTest() {
-        ProxyState.setCheckMessage("Проверка через Bluetooth...")
-        lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    Socket().use { socket ->
-                        socket.soTimeout = 10_000
-                        socket.connect(
-                            InetSocketAddress(ProxyConfig.LOCAL_HOST, ProxyConfig.LOCAL_PORT),
-                            4_000
-                        )
-                        val req = "GET http://connectivitycheck.gstatic.com/generate_204 HTTP/1.1\r\n" +
-                            "Host: connectivitycheck.gstatic.com\r\n" +
-                            "Connection: close\r\n\r\n"
-                        socket.getOutputStream().write(req.toByteArray(Charsets.US_ASCII))
-                        socket.getOutputStream().flush()
-                        val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
-                        val statusLine = reader.readLine() ?: "пустой ответ"
-                        "OK: $statusLine"
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            isIgnoringBattery = checkIgnoringBattery()
+                            scope.launch { refreshNodeAndSystemProxy() }
+                        }
                     }
-                }.getOrElse { e ->
-                    "Ошибка: ${e.message}"
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                 }
+
+                WearProxyScreen(
+                    packageName = packageName,
+                    snapshot = snapshot,
+                    isIgnoringBattery = isIgnoringBattery,
+                    isTestingBridge = testingBridge,
+                    onToggleProxy = {
+                        scope.launch(Dispatchers.IO) {
+                            val currentlyRunning = ProxyState.snapshot.value.isRunning
+                            val nextEnabled = !currentlyRunning
+                            ProxyConfig.setEnabled(this@MainActivity, nextEnabled)
+                            if (nextEnabled) {
+                                WatchProxyService.start(this@MainActivity)
+                            } else {
+                                WatchProxyService.stop(this@MainActivity)
+                            }
+                            val node = SystemProxyManager.findConnectedPhoneNode(this@MainActivity)
+                            ProxyState.setConnectedNode(node?.displayName)
+                            SystemProxyManager.syncForPeerAndServiceState(
+                                context = this@MainActivity,
+                                isPeerConnected = node != null,
+                                isServiceRunning = nextEnabled
+                            )
+                        }
+                    },
+                    onToggleAutoReset = { enabled ->
+                        ProxyConfig.setAutoResetEnabled(this@MainActivity, enabled)
+                        scope.launch(Dispatchers.IO) {
+                            val node = SystemProxyManager.findConnectedPhoneNode(this@MainActivity)
+                            ProxyState.setConnectedNode(node?.displayName)
+                            SystemProxyManager.syncForPeerAndServiceState(
+                                context = this@MainActivity,
+                                isPeerConnected = node != null
+                            )
+                        }
+                    },
+                    onTestBridge = {
+                        if (!testingBridge) {
+                            testingBridge = true
+                            ProxyState.setCheckMessage("Проверка через Bluetooth...", ok = null)
+                            scope.launch(Dispatchers.IO) {
+                                WatchProxyTester.runTest(this@MainActivity)
+                                val node = SystemProxyManager.findConnectedPhoneNode(this@MainActivity)
+                                ProxyState.setConnectedNode(node?.displayName)
+                                withContext(Dispatchers.Main) {
+                                    testingBridge = false
+                                }
+                            }
+                        }
+                    },
+                    onRequestBatteryExemption = { requestBatteryExemption() }
+                )
             }
-            ProxyState.setCheckMessage(result)
-            refreshConnectedNode()
         }
     }
 
-    private fun updateBatteryButtonVisibility() {
-        val pm = getSystemService(POWER_SERVICE) as? PowerManager
-        val ignoring = pm?.isIgnoringBatteryOptimizations(packageName) == true
-        batteryButton.visibility = if (ignoring) Button.GONE else Button.VISIBLE
+    private suspend fun refreshNodeAndSystemProxy() {
+        withContext(Dispatchers.IO) {
+            val node = SystemProxyManager.findConnectedPhoneNode(this@MainActivity)
+            ProxyState.setConnectedNode(node?.displayName)
+            SystemProxyManager.syncForPeerAndServiceState(
+                context = this@MainActivity,
+                isPeerConnected = node != null
+            )
+        }
+    }
+
+    private fun checkIgnoringBattery(): Boolean {
+        val pm = getSystemService(POWER_SERVICE) as? PowerManager ?: return false
+        return pm.isIgnoringBatteryOptimizations(packageName)
     }
 
     @SuppressLint("BatteryLife")
@@ -226,12 +202,350 @@ class MainActivity : ComponentActivity() {
             )
         }
     }
+}
 
-    private fun formatBytes(bytes: Long): String {
-        return when {
-            bytes < 1024 -> "${bytes}B"
-            bytes < 1024 * 1024 -> String.format(Locale.US, "%.1fKB", bytes / 1024.0)
-            else -> String.format(Locale.US, "%.2fMB", bytes / (1024.0 * 1024.0))
+@Composable
+private fun WearProxyScreen(
+    packageName: String,
+    snapshot: ProxyStatusSnapshot,
+    isIgnoringBattery: Boolean,
+    isTestingBridge: Boolean,
+    onToggleProxy: () -> Unit,
+    onToggleAutoReset: (Boolean) -> Unit,
+    onTestBridge: () -> Unit,
+    onRequestBatteryExemption: () -> Unit
+) {
+    val listState = rememberScalingLazyListState()
+
+    Scaffold(
+        timeText = { TimeText() },
+        vignette = { Vignette(vignettePosition = VignettePosition.TopAndBottom) },
+        positionIndicator = { PositionIndicator(scalingLazyListState = listState) }
+    ) {
+        ScalingLazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(GraphiteBg),
+            state = listState,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            item {
+                Text(
+                    text = "WearBTProxy",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AccentBlue,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            // Status summary card
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(GraphiteSurface)
+                        .border(1.dp, GraphiteStroke, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    StatusLine(
+                        label = "Телефон",
+                        value = snapshot.connectedNodeName ?: "не подключён",
+                        valueColor = if (snapshot.isPhoneConnected) StatusSuccess else StatusError
+                    )
+                    StatusLine(
+                        label = "Сервер",
+                        value = if (snapshot.isRunning) {
+                            "${ProxyConfig.LOCAL_HOST}:${ProxyConfig.LOCAL_PORT}"
+                        } else {
+                            "остановлен"
+                        },
+                        valueColor = if (snapshot.isRunning) StatusSuccess else StatusError
+                    )
+                    StatusLine(
+                        label = "http_proxy",
+                        value = snapshot.systemHttpProxy,
+                        valueColor = if (snapshot.systemHttpProxy == ProxyConfig.LOCAL_PROXY_VALUE) {
+                            StatusSuccess
+                        } else {
+                            TextSecondary
+                        }
+                    )
+                    StatusLine(
+                        label = "Авто-права",
+                        value = if (snapshot.hasWriteSecureSettings) "выданы" else "нет (ADB)",
+                        valueColor = if (snapshot.hasWriteSecureSettings) StatusSuccess else TextSecondary
+                    )
+                }
+            }
+
+            // One-tap proxy toggle
+            item {
+                val active = snapshot.isRunning
+                Chip(
+                    onClick = onToggleProxy,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ChipDefaults.chipColors(
+                        backgroundColor = if (active) GraphiteSurfaceHigh else AccentBlue,
+                        contentColor = if (active) StatusError else GraphiteBg
+                    ),
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_power),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = if (active) "Остановить прокси" else "Запустить прокси",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    secondaryLabel = {
+                        Text(
+                            text = if (snapshot.hasWriteSecureSettings) {
+                                "Управляет сервером и http_proxy"
+                            } else {
+                                "Только локальный порт 8899"
+                            },
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                )
+            }
+
+            // Auto-reset toggle
+            item {
+                ToggleChip(
+                    checked = snapshot.autoResetEnabled,
+                    onCheckedChange = onToggleAutoReset,
+                    enabled = snapshot.hasWriteSecureSettings,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ToggleChipDefaults.toggleChipColors(
+                        checkedStartBackgroundColor = GraphiteSurface,
+                        checkedEndBackgroundColor = GraphiteSurface,
+                        uncheckedStartBackgroundColor = GraphiteSurface,
+                        uncheckedEndBackgroundColor = GraphiteSurface,
+                        checkedContentColor = TextPrimary,
+                        uncheckedContentColor = TextSecondary
+                    ),
+                    label = {
+                        Text(
+                            text = "Авто-сброс без BT",
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    secondaryLabel = {
+                        Text(
+                            text = if (snapshot.hasWriteSecureSettings) {
+                                "Сброс в :0 при разрыве связи"
+                            } else {
+                                "Нужно WRITE_SECURE_SETTINGS"
+                            },
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    toggleControl = {
+                        Switch(
+                            checked = snapshot.autoResetEnabled,
+                            enabled = snapshot.hasWriteSecureSettings,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = AccentBlue,
+                                checkedTrackColor = AccentBlue.copy(alpha = 0.4f)
+                            )
+                        )
+                    }
+                )
+            }
+
+            // Permission ADB hint if missing
+            if (!snapshot.hasWriteSecureSettings) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(GraphiteSurface)
+                            .border(1.dp, AccentBlue.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            text = "Для авто-режима выполните по ADB:",
+                            fontSize = 10.sp,
+                            color = AccentBlue,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS",
+                            fontSize = 9.sp,
+                            lineHeight = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = TextSecondary
+                        )
+                    }
+                }
+            }
+
+            // Bridge E2E test button
+            item {
+                Chip(
+                    onClick = onTestBridge,
+                    enabled = !isTestingBridge,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ChipDefaults.chipColors(
+                        backgroundColor = GraphiteSurfaceHigh,
+                        contentColor = TextPrimary
+                    ),
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_speed),
+                            contentDescription = null,
+                            tint = AccentBlue,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = if (isTestingBridge) "Проверка..." else "Проверить мост",
+                            fontSize = 13.sp,
+                            maxLines = 1
+                        )
+                    }
+                )
+            }
+
+            // Result / Error banner
+            val bannerText = snapshot.lastCheckMessage ?: snapshot.lastError
+            if (!bannerText.isNullOrBlank()) {
+                item {
+                    val isOk = snapshot.lastCheckOk == true && snapshot.lastCheckMessage != null
+                    val bannerColor = when {
+                        snapshot.lastCheckMessage != null && snapshot.lastCheckOk == null -> AccentBlue
+                        isOk -> StatusSuccess
+                        else -> StatusError
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(GraphiteSurface)
+                            .border(1.dp, bannerColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                            .padding(8.dp)
+                    ) {
+                        Text(
+                            text = bannerText,
+                            fontSize = 11.sp,
+                            color = bannerColor,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+
+            // Traffic counters
+            item {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(top = 2.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            if (snapshot.isPhoneConnected) R.drawable.ic_bt_on else R.drawable.ic_bt_off
+                        ),
+                        contentDescription = null,
+                        tint = AccentBlue,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = "Актив: ${snapshot.activeConnections} | Всего: ${snapshot.totalConnections} • ↑${formatBytes(snapshot.bytesUp)} ↓${formatBytes(snapshot.bytesDown)}",
+                        fontSize = 10.sp,
+                        color = TextSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            // Battery exemption button
+            if (!isIgnoringBattery) {
+                item {
+                    Chip(
+                        onClick = onRequestBatteryExemption,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ChipDefaults.chipColors(
+                            backgroundColor = GraphiteSurface,
+                            contentColor = AccentBlue
+                        ),
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_battery),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = "Без ограничений батареи",
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    )
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(6.dp)) }
         }
+    }
+}
+
+@Composable
+private fun StatusLine(
+    label: String,
+    value: String,
+    valueColor: Color
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            color = TextSecondary
+        )
+        Text(
+            text = value,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = valueColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+private fun formatBytes(bytes: Long): String {
+    return when {
+        bytes < 1024L -> "${bytes}B"
+        bytes < 1024L * 1024L -> String.format(Locale.US, "%.1fKB", bytes / 1024.0)
+        else -> String.format(Locale.US, "%.2fMB", bytes / (1024.0 * 1024.0))
     }
 }

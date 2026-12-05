@@ -7,7 +7,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class ProxyConfig(
     val enabled: Boolean = true,
-    val port: Int = ProxyPreferences.DEFAULT_PORT
+    val port: Int = ProxyPreferences.DEFAULT_PORT,
+    val directFallbackEnabled: Boolean = false
 )
 
 object ProxyPreferences {
@@ -16,6 +17,7 @@ object ProxyPreferences {
     private const val PREFS_NAME = "wearbtproxy_prefs"
     private const val KEY_ENABLED = "proxy_enabled"
     private const val KEY_PORT = "proxy_port"
+    private const val KEY_DIRECT_FALLBACK = "direct_fallback_enabled"
 
     private val _config = MutableStateFlow(ProxyConfig())
     val config: StateFlow<ProxyConfig> = _config.asStateFlow()
@@ -27,7 +29,8 @@ object ProxyPreferences {
         val p = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val loaded = ProxyConfig(
             enabled = p.getBoolean(KEY_ENABLED, true),
-            port = p.getInt(KEY_PORT, DEFAULT_PORT).coerceIn(1, 65535)
+            port = p.getInt(KEY_PORT, DEFAULT_PORT).coerceIn(1, 65535),
+            directFallbackEnabled = p.getBoolean(KEY_DIRECT_FALLBACK, false)
         )
         _config.value = loaded
         initialized = true
@@ -46,6 +49,10 @@ object ProxyPreferences {
         update(context) { it.copy(port = port.coerceIn(1, 65535)) }
     }
 
+    fun setDirectFallbackEnabled(context: Context, enabled: Boolean) {
+        update(context) { it.copy(directFallbackEnabled = enabled) }
+    }
+
     private inline fun update(context: Context, transform: (ProxyConfig) -> ProxyConfig) {
         val appContext = context.applicationContext
         val updated = transform(getCurrent(appContext))
@@ -53,6 +60,7 @@ object ProxyPreferences {
         appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_ENABLED, updated.enabled)
             .putInt(KEY_PORT, updated.port)
+            .putBoolean(KEY_DIRECT_FALLBACK, updated.directFallbackEnabled)
             .apply()
     }
 }

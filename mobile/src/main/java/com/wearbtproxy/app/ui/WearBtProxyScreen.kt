@@ -1,7 +1,6 @@
 package com.wearbtproxy.app.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,11 +28,13 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -87,7 +88,7 @@ private val PORT_PRESETS = listOf(
     PortPreset(8080, "8080 (HTTP)")
 )
 
-private const val WATCH_ADB_COMMANDS =
+private const val WATCH_ADB_BASIC_COMMANDS =
     "adb shell settings put global private_dns_mode off\n" +
         "adb shell settings delete global private_dns_specifier\n" +
         "adb shell settings put global http_proxy 127.0.0.1:8899"
@@ -95,22 +96,28 @@ private const val WATCH_ADB_COMMANDS =
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WearBtProxyScreen(
+    appPackageName: String,
     config: ProxyConfig,
     proxySnapshot: PhoneProxySnapshot,
     localPortProbeResult: Pair<Boolean, String>?,
     isIgnoringBatteryOptimizations: Boolean,
     snackbarHostState: SnackbarHostState,
     onToggleProxy: (Boolean) -> Unit,
+    onToggleDirectFallback: (Boolean) -> Unit,
     onSavePort: (Int) -> Unit,
     onProbeLocalPort: (Int) -> Unit,
+    onRunWatchE2eTest: () -> Unit,
     onRefreshWatchNode: () -> Unit,
     onRequestBatteryOptimizationClick: () -> Unit,
-    onCopyAdbCommandsClick: (String) -> Unit
+    onCopyAdbCommandsClick: (label: String, commands: String) -> Unit
 ) {
     var portInput by remember(config.port) { mutableStateOf(config.port.toString()) }
     val parsedPort = portInput.toIntOrNull()
     val isPortValid = parsedPort != null && parsedPort in 1..65535
     val hasPendingPortChange = isPortValid && parsedPort != config.port
+
+    val permissionCommand = "adb shell pm grant $appPackageName android.permission.WRITE_SECURE_SETTINGS"
+    val allAdbCommands = "$WATCH_ADB_BASIC_COMMANDS\n$permissionCommand"
 
     val statusColor = when {
         !config.enabled -> TextSecondary
@@ -138,7 +145,6 @@ fun WearBtProxyScreen(
                 .padding(top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Top)
         ) {
-            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -172,7 +178,7 @@ fun WearBtProxyScreen(
                 }
             }
 
-            // Bridge toggle + Port configuration
+            // Bridge toggle, port configuration & direct fallback
             Card(
                 shape = CardShape,
                 colors = CardDefaults.cardColors(containerColor = GraphiteSurface),
@@ -207,13 +213,7 @@ fun WearBtProxyScreen(
                         Switch(
                             checked = config.enabled,
                             onCheckedChange = onToggleProxy,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = GraphiteBg,
-                                checkedTrackColor = AccentBlue,
-                                uncheckedThumbColor = TextSecondary,
-                                uncheckedTrackColor = GraphiteSurfaceHigh,
-                                uncheckedBorderColor = GraphiteStroke
-                            )
+                            colors = switchColors()
                         )
                     }
 
@@ -329,27 +329,41 @@ fun WearBtProxyScreen(
                     }
 
                     localPortProbeResult?.let { (ok, message) ->
-                        Surface(
-                            shape = InnerShape,
-                            color = GraphiteInset,
-                            border = BorderStroke(
-                                1.dp,
-                                (if (ok) StatusSuccess else StatusError).copy(alpha = 0.45f)
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                        StatusBanner(ok = ok, text = message)
+                    }
+
+                    HorizontalDivider(color = GraphiteStroke)
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggleDirectFallback(!config.directFallbackEnabled) },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(
-                                text = message,
-                                fontSize = 12.sp,
-                                color = if (ok) StatusSuccess else StatusError,
-                                modifier = Modifier.padding(10.dp)
+                                text = "Прямой выход, если порт VPN недоступен",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextPrimary
+                            )
+                            Text(
+                                text = "Если VPN выключен и порт не отвечает, телефон пустит трафик часов напрямую в интернет",
+                                fontSize = 11.sp,
+                                color = TextSecondary
                             )
                         }
+                        Switch(
+                            checked = config.directFallbackEnabled,
+                            onCheckedChange = onToggleDirectFallback,
+                            colors = switchColors()
+                        )
                     }
                 }
             }
 
-            // Watch connection & traffic stats
+            // Watch connection, traffic stats & End-to-End test
             Card(
                 shape = CardShape,
                 colors = CardDefaults.cardColors(containerColor = GraphiteSurface),
@@ -384,8 +398,13 @@ fun WearBtProxyScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (proxySnapshot.connectedWatchName != null) StatusSuccess else TextPrimary
                                 )
+                                val fallbackNote = if (proxySnapshot.fallbackConnections > 0) {
+                                    " | Прямых: ${proxySnapshot.fallbackConnections}"
+                                } else {
+                                    ""
+                                }
                                 Text(
-                                    text = "Каналов: ${proxySnapshot.totalConnections} | " +
+                                    text = "Каналов: ${proxySnapshot.totalConnections}$fallbackNote | " +
                                         "↑ ${formatBytes(proxySnapshot.bytesUp)}  ↓ ${formatBytes(proxySnapshot.bytesDown)}",
                                     fontSize = 12.sp,
                                     color = TextSecondary
@@ -401,20 +420,43 @@ fun WearBtProxyScreen(
                         }
                     }
 
-                    proxySnapshot.lastError?.let { errorText ->
-                        Surface(
-                            shape = InnerShape,
-                            color = GraphiteInset,
-                            border = BorderStroke(1.dp, StatusError.copy(alpha = 0.45f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "Последняя ошибка: $errorText",
-                                fontSize = 12.sp,
-                                color = StatusError,
-                                modifier = Modifier.padding(10.dp)
+                    Button(
+                        onClick = onRunWatchE2eTest,
+                        enabled = !proxySnapshot.e2eTestInProgress,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = InnerShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AccentBlue,
+                            contentColor = GraphiteBg,
+                            disabledContainerColor = GraphiteSurfaceHigh,
+                            disabledContentColor = TextSecondary
+                        )
+                    ) {
+                        if (proxySnapshot.e2eTestInProgress) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = AccentBlue
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Проверка через часы...", fontWeight = FontWeight.SemiBold)
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Speed,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Тест соединения через часы", fontWeight = FontWeight.SemiBold)
                         }
+                    }
+
+                    proxySnapshot.e2eTestResult?.let { (ok, msg) ->
+                        StatusBanner(ok = ok, text = msg)
+                    }
+
+                    proxySnapshot.lastError?.let { errorText ->
+                        StatusBanner(ok = false, text = "Последняя ошибка: $errorText")
                     }
                 }
             }
@@ -522,12 +564,19 @@ fun WearBtProxyScreen(
                             tint = AccentBlue,
                             modifier = Modifier.size(18.dp)
                         )
-                        Text(
-                            text = "Настройка часов через ADB",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary
-                        )
+                        Column {
+                            Text(
+                                text = "Настройка часов через ADB",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextPrimary
+                            )
+                            Text(
+                                text = "Включите авто-управление прокси через WRITE_SECURE_SETTINGS или задайте http_proxy вручную",
+                                fontSize = 11.sp,
+                                color = TextSecondary
+                            )
+                        }
                     }
 
                     Surface(
@@ -536,37 +585,114 @@ fun WearBtProxyScreen(
                         border = BorderStroke(1.dp, GraphiteStroke),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = WATCH_ADB_COMMANDS,
-                            fontSize = 11.sp,
-                            lineHeight = 16.sp,
-                            fontFamily = FontFamily.Monospace,
-                            color = TextSecondary,
-                            modifier = Modifier.padding(10.dp)
-                        )
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "# 1. Базовая настройка (1 раз):",
+                                fontSize = 11.sp,
+                                color = AccentBlue
+                            )
+                            Text(
+                                text = WATCH_ADB_BASIC_COMMANDS,
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = TextSecondary
+                            )
+                            Text(
+                                text = "# 2. Право авто-переключения и авто-сброса:",
+                                fontSize = 11.sp,
+                                color = AccentBlue
+                            )
+                            Text(
+                                text = permissionCommand,
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = TextSecondary
+                            )
+                        }
                     }
 
-                    OutlinedButton(
-                        onClick = { onCopyAdbCommandsClick(WATCH_ADB_COMMANDS) },
+                    Button(
+                        onClick = { onCopyAdbCommandsClick("Все команды ADB", allAdbCommands) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = InnerShape,
-                        border = BorderStroke(1.dp, GraphiteStroke),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AccentBlue,
+                            contentColor = GraphiteBg
+                        )
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ContentCopy,
                             contentDescription = null,
-                            tint = AccentBlue,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Копировать команды ADB")
+                        Text("Копировать все команды", fontWeight = FontWeight.SemiBold)
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                onCopyAdbCommandsClick("Команды базовой настройки", WATCH_ADB_BASIC_COMMANDS)
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = InnerShape,
+                            border = BorderStroke(1.dp, GraphiteStroke),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
+                        ) {
+                            Text("Базовая настройка", fontSize = 12.sp)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onCopyAdbCommandsClick("Команда выдачи прав", permissionCommand)
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = InnerShape,
+                            border = BorderStroke(1.dp, GraphiteStroke),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
+                        ) {
+                            Text("Выдача прав", fontSize = 12.sp)
+                        }
                     }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun StatusBanner(ok: Boolean, text: String) {
+    val color = if (ok) StatusSuccess else StatusError
+    Surface(
+        shape = InnerShape,
+        color = GraphiteInset,
+        border = BorderStroke(1.dp, color.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = text,
+            fontSize = 12.sp,
+            color = color,
+            modifier = Modifier.padding(10.dp)
+        )
+    }
+}
+
+@Composable
+private fun switchColors() = SwitchDefaults.colors(
+    checkedThumbColor = GraphiteBg,
+    checkedTrackColor = AccentBlue,
+    uncheckedThumbColor = TextSecondary,
+    uncheckedTrackColor = GraphiteSurfaceHigh,
+    uncheckedBorderColor = GraphiteStroke
+)
 
 private fun formatBytes(bytes: Long): String {
     return when {

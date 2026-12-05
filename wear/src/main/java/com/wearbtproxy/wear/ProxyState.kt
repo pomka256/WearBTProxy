@@ -10,11 +10,16 @@ import java.util.concurrent.atomic.AtomicLong
 data class ProxyStatusSnapshot(
     val isRunning: Boolean = false,
     val connectedNodeName: String? = null,
+    val isPhoneConnected: Boolean = false,
+    val hasWriteSecureSettings: Boolean = false,
+    val systemHttpProxy: String = "выкл",
+    val autoResetEnabled: Boolean = true,
     val activeConnections: Int = 0,
     val totalConnections: Long = 0L,
     val bytesUp: Long = 0L,
     val bytesDown: Long = 0L,
     val lastError: String? = null,
+    val lastCheckOk: Boolean? = null,
     val lastCheckMessage: String? = null
 )
 
@@ -32,7 +37,26 @@ object ProxyState {
     }
 
     fun setConnectedNode(name: String?) {
-        _snapshot.update { it.copy(connectedNodeName = name) }
+        _snapshot.update {
+            it.copy(
+                connectedNodeName = name,
+                isPhoneConnected = name != null
+            )
+        }
+    }
+
+    fun setSystemProxyInfo(
+        hasWriteSecureSettings: Boolean,
+        systemHttpProxy: String,
+        autoResetEnabled: Boolean
+    ) {
+        _snapshot.update {
+            it.copy(
+                hasWriteSecureSettings = hasWriteSecureSettings,
+                systemHttpProxy = systemHttpProxy,
+                autoResetEnabled = autoResetEnabled
+            )
+        }
     }
 
     fun onConnectionOpened(): Int {
@@ -73,7 +97,7 @@ object ProxyState {
         _snapshot.update { it.copy(lastError = message) }
     }
 
-    fun setCheckMessage(message: String?) {
-        _snapshot.update { it.copy(lastCheckMessage = message) }
+    fun setCheckMessage(message: String?, ok: Boolean? = null) {
+        _snapshot.update { it.copy(lastCheckMessage = message, lastCheckOk = ok) }
     }
 }
