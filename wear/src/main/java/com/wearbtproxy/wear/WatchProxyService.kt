@@ -31,18 +31,25 @@ import java.net.Socket
 import java.net.SocketException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.ThreadFactory
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 class WatchProxyService : Service() {
 
     private val running = AtomicBoolean(false)
+    private val serverLifecycleLock = Any()
     @Volatile
     private var serverSocket: ServerSocket? = null
     private var acceptThread: Thread? = null
-    private lateinit var executor: ExecutorService
+
+    private val threadCounter = AtomicInteger(1)
+    private val bindBackoff = ReconnectBackoff(initialDelayMs = 350L, factor = 2.0, maxDelayMs = 10_000L)
+
+    private lateinit var executor: ThreadPoolExecutor
     private lateinit var channelClient: ChannelClient
     private lateinit var capabilityClient: CapabilityClient
     private val activeChannels = ConcurrentHashMap<ChannelClient.Channel, Socket>()
@@ -85,7 +92,19 @@ class WatchProxyService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        executor = Executors.newCachedThreadPool()
+        executor = ThreadPoolExecutor(
+            2,
+            32,
+            30L,
+            TimeUnit.SECONDS,
+            SynchronousQueue(),
+            ThreadFactory { runnable ->
+                Thread(runnable, "WearBTWatch-${threadCounter.getAndIncrement()}").apply {
+                    isDaemon = true
+                }
+            },
+            ThreadPoolExecutor.CallerRunsPolicy()
+        )
         channelClient = Wearable.getChannelClient(this)
         channelClient.registerChannelCallback(channelCallback)
         capabilityClient = Wearable.getCapabilityClient(this)
@@ -157,10 +176,10 @@ class WatchProxyService : Service() {
         val manager = getSystemService(NotificationManager::class.java) ?: return
         val channel = NotificationChannel(
             NOTIFICATION_CHANNEL_ID,
-            "WearBTProxy Bluetooth Proxy",
+            getString(R.string.wear_notif_channel_name),
             NotificationManager.IMPORTANCE_MIN
         ).apply {
-            description = "Локальный HTTP-прокси 127.0.0.1:8899 через Bluetooth"
+            description = getString(R.string.wear_notif_channel_desc)
             setShowBadge(false)
             enableLights(false)
             enableVibration(false)
@@ -183,13 +202,13 @@ class WatchProxyService : Service() {
         )
         return NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_proxy)
-            .setContentTitle("WearBTProxy активен")
-            .setContentText("${ProxyConfig.LOCAL_HOST}:${ProxyConfig.LOCAL_PORT} -> телефон")
+            .setContentTitle(getString(R.string.wear_notif_title))
+            .setContentText(getString(R.string.wear_notif_text, ProxyConfig.LOCAL_PORT))
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setContentIntent(openIntent)
-            .addAction(0, "Остановить", stopIntent)
+            .addAction(0, getString(R.string.wear_notif_stop), stopIntent)
             .build()
     }
 
@@ -208,44 +227,88 @@ class WatchProxyService : Service() {
     }
 
     private fun ensureServerStarted() {
-        if (!running.compareAndSet(false, true)) return
-        acceptThread = Thread({ runAcceptLoop() }, "WearProxyAccept").apply {
-            isDaemon = true
-            start()
+        synchronized(serverLifecycleLock) {
+            if (!running.compareAndSet(false, true)) return
+            bindBackoff.reset()
+            acceptThread = Thread({ runAcceptLoop() }, "WearProxyAccept").apply {
+                isDaemon = true
+                start()
+            }
         }
     }
 
     private fun stopServer() {
-        running.set(false)
-        closeQuietly(serverSocket)
-        serverSocket = null
-        activeSockets.forEach { closeQuietly(it) }
-        activeSockets.clear()
-        activeChannels.keys.forEach { ch ->
-            runCatching { channelClient.close(ch) }
+        synchronized(serverLifecycleLock) {
+            running.set(false)
+            closeQuietly(serverSocket)
+            serverSocket = null
+            activeSockets.forEach { closeQuietly(it) }
+            activeSockets.clear()
+            activeChannels.keys.forEach { ch ->
+                runCatching { channelClient.close(ch) }
+            }
+            activeChannels.clear()
+            acceptThread?.interrupt()
+            runCatching { acceptThread?.join(500) }
+            acceptThread = null
+            ProxyState.setRunning(false)
+            SystemProxyManager.syncForPeerAndServiceState(
+                context = applicationContext,
+                isServiceRunning = false
+            )
         }
-        activeChannels.clear()
-        acceptThread?.interrupt()
-        acceptThread = null
-        ProxyState.setRunning(false)
-        SystemProxyManager.syncForPeerAndServiceState(
-            context = applicationContext,
-            isServiceRunning = false
-        )
+    }
+
+    private fun bindServerWithBackoff(): ServerSocket? {
+        while (running.get()) {
+            try {
+                val server = ServerSocket().apply {
+                    reuseAddress = true
+                    bind(
+                        InetSocketAddress(
+                            InetAddress.getByName(ProxyConfig.LOCAL_HOST),
+                            ProxyConfig.LOCAL_PORT
+                        ),
+                        64
+                    )
+                }
+                bindBackoff.reset()
+                return server
+            } catch (e: IOException) {
+                if (!running.get()) return null
+                val attempt = bindBackoff.currentAttemptCount()
+                if (attempt >= MAX_BIND_RETRIES) {
+                    Log.e(TAG, "Bind failed after $attempt attempts: ${e.message}")
+                    ProxyState.setError(
+                        getString(R.string.wear_err_port, ProxyConfig.LOCAL_PORT, e.message ?: "bind error")
+                    )
+                    return null
+                }
+                val delayMs = bindBackoff.nextDelayMs()
+                Log.w(TAG, "Bind busy (${e.message}), retrying in ${delayMs}ms")
+                try {
+                    Thread.sleep(delayMs)
+                } catch (_: InterruptedException) {
+                    return null
+                }
+            }
+        }
+        return null
     }
 
     private fun runAcceptLoop() {
+        var server: ServerSocket? = null
         try {
-            val server = ServerSocket().apply {
-                reuseAddress = true
-                bind(
-                    InetSocketAddress(
-                        InetAddress.getByName(ProxyConfig.LOCAL_HOST),
-                        ProxyConfig.LOCAL_PORT
-                    ),
-                    64
+            server = bindServerWithBackoff()
+            if (server == null) {
+                ProxyState.setRunning(false)
+                SystemProxyManager.syncForPeerAndServiceState(
+                    context = applicationContext,
+                    isServiceRunning = false
                 )
+                return
             }
+
             serverSocket = server
             ProxyState.setRunning(true)
             ProxyState.setError(null)
@@ -270,7 +333,7 @@ class WatchProxyService : Service() {
             }
         } catch (e: Exception) {
             Log.e(TAG, "Proxy server failed", e)
-            ProxyState.setError("Ошибка порта ${ProxyConfig.LOCAL_PORT}: ${e.message}")
+            ProxyState.setError(getString(R.string.wear_err_port, ProxyConfig.LOCAL_PORT, e.message ?: "error"))
             ProxyState.setRunning(false)
             SystemProxyManager.syncForPeerAndServiceState(
                 context = applicationContext,
@@ -278,7 +341,7 @@ class WatchProxyService : Service() {
             )
         } finally {
             running.set(false)
-            closeQuietly(serverSocket)
+            closeQuietly(server)
             serverSocket = null
         }
     }
@@ -300,7 +363,7 @@ class WatchProxyService : Service() {
             val node = resolvePhoneNode()
             if (node == null) {
                 ProxyState.setConnectedNode(null)
-                ProxyState.setError("Нет подключённого телефона")
+                ProxyState.setError(getString(R.string.wear_err_no_phone), upstreamInternetError = false)
                 SystemProxyManager.syncForPeerAndServiceState(
                     context = applicationContext,
                     isPeerConnected = false,
@@ -311,27 +374,7 @@ class WatchProxyService : Service() {
             }
             ProxyState.setConnectedNode(node.displayName)
 
-            channel = try {
-                Tasks.await(
-                    channelClient.openChannel(node.id, ProxyConfig.CHANNEL_PATH),
-                    OPEN_TIMEOUT_SEC,
-                    TimeUnit.SECONDS
-                )
-            } catch (e: Exception) {
-                cachedNodeId = null
-                val refreshed = resolvePhoneNode(forceRefresh = true)
-                if (refreshed != null && refreshed.id != node.id) {
-                    ProxyState.setConnectedNode(refreshed.displayName)
-                    Tasks.await(
-                        channelClient.openChannel(refreshed.id, ProxyConfig.CHANNEL_PATH),
-                        OPEN_TIMEOUT_SEC,
-                        TimeUnit.SECONDS
-                    )
-                } else {
-                    throw e
-                }
-            }
-
+            channel = openChannelWithBackoff(node)
             activeChannels[channel] = clientSocket
             channelIn = Tasks.await(channelClient.getInputStream(channel), OPEN_TIMEOUT_SEC, TimeUnit.SECONDS)
             channelOut = Tasks.await(channelClient.getOutputStream(channel), OPEN_TIMEOUT_SEC, TimeUnit.SECONDS)
@@ -347,7 +390,6 @@ class WatchProxyService : Service() {
                         channelOut.flush()
                         channelOut.close()
                     }
-                    runCatching { clientSocket.soTimeout = HALF_CLOSE_TIMEOUT_MS }
                 } catch (_: IOException) {
                     closeQuietly(clientSocket)
                 } finally {
@@ -361,6 +403,7 @@ class WatchProxyService : Service() {
                     clientOut.flush()
                     clientSocket.shutdownOutput()
                 }
+                // Shorten timeout only after server response finishes to close leftover upload cleanly.
                 runCatching { clientSocket.soTimeout = HALF_CLOSE_TIMEOUT_MS }
             } catch (_: IOException) {
                 closeQuietly(clientSocket)
@@ -368,11 +411,18 @@ class WatchProxyService : Service() {
                 doneLatch.countDown()
             }
 
-            doneLatch.await(30, TimeUnit.SECONDS)
-            uploadFuture.cancel(true)
+            if (!doneLatch.await(15, TimeUnit.SECONDS)) {
+                closeQuietly(clientSocket)
+                uploadFuture.cancel(true)
+            }
         } catch (e: Exception) {
-            Log.w(TAG, "Channel proxy error: ${e.message}")
-            ProxyState.setError(e.message ?: "Ошибка канала")
+            if (!isNormalAbort(e)) {
+                Log.w(TAG, "Channel proxy error: ${e.message}")
+                ProxyState.setError(
+                    e.message ?: getString(R.string.wear_err_channel),
+                    upstreamInternetError = false
+                )
+            }
         } finally {
             if (channel != null) {
                 activeChannels.remove(channel)
@@ -390,23 +440,56 @@ class WatchProxyService : Service() {
         }
     }
 
+    @Throws(Exception::class)
+    private fun openChannelWithBackoff(initialNode: Node): ChannelClient.Channel {
+        val backoff = ReconnectBackoff(initialDelayMs = 250L, factor = 2.0, maxDelayMs = 1_500L)
+        var currentNode = initialNode
+        var lastError: Exception? = null
+
+        for (attempt in 0..2) {
+            try {
+                return Tasks.await(
+                    channelClient.openChannel(currentNode.id, ProxyConfig.CHANNEL_PATH),
+                    OPEN_TIMEOUT_SEC,
+                    TimeUnit.SECONDS
+                )
+            } catch (e: Exception) {
+                lastError = e
+                cachedNodeId = null
+                val refreshed = resolvePhoneNode(forceRefresh = true)
+                if (refreshed != null) {
+                    currentNode = refreshed
+                    ProxyState.setConnectedNode(refreshed.displayName)
+                } else {
+                    break
+                }
+                if (attempt < 2 && running.get()) {
+                    try {
+                        Thread.sleep(backoff.nextDelayMs())
+                    } catch (_: InterruptedException) {
+                        break
+                    }
+                }
+            }
+        }
+        throw lastError ?: IOException("Unable to open Wearable channel")
+    }
+
     private fun resolvePhoneNode(forceRefresh: Boolean = false): Node? {
         val now = System.currentTimeMillis()
-        val nodes = runCatching {
-            Tasks.await(
-                Wearable.getNodeClient(this).connectedNodes,
-                5,
-                TimeUnit.SECONDS
-            )
-        }.getOrNull().orEmpty()
-        if (nodes.isEmpty()) {
+        if (!forceRefresh && cachedNodeId != null && now - cachedNodeAtMs < NODE_CACHE_TTL_MS) {
+            val cached = runCatching {
+                Tasks.await(Wearable.getNodeClient(this).connectedNodes, 3, TimeUnit.SECONDS)
+                    .firstOrNull { it.id == cachedNodeId }
+            }.getOrNull()
+            if (cached != null) return cached
+        }
+
+        val chosen = SystemProxyManager.findConnectedPhoneNode(this)
+        if (chosen == null) {
             cachedNodeId = null
             return null
         }
-        if (!forceRefresh && cachedNodeId != null && now - cachedNodeAtMs < NODE_CACHE_TTL_MS) {
-            nodes.firstOrNull { it.id == cachedNodeId }?.let { return it }
-        }
-        val chosen = nodes.firstOrNull { it.isNearby } ?: nodes.first()
         cachedNodeId = chosen.id
         cachedNodeAtMs = now
         return chosen
@@ -414,20 +497,29 @@ class WatchProxyService : Service() {
 
     @Throws(IOException::class)
     private fun pumpStream(input: InputStream, output: OutputStream, isUpload: Boolean) {
-        val buffer = ByteArray(BUFFER_SIZE)
-        while (true) {
-            val read = input.read(buffer)
-            if (read == -1) break
-            if (read > 0) {
-                output.write(buffer, 0, read)
-                output.flush()
-                if (isUpload) {
-                    ProxyState.addBytesUp(read.toLong())
-                } else {
-                    ProxyState.addBytesDown(read.toLong())
+        val buffer = ByteBufferPool.acquire()
+        try {
+            while (true) {
+                val read = input.read(buffer)
+                if (read == -1) break
+                if (read > 0) {
+                    output.write(buffer, 0, read)
+                    output.flush()
+                    if (isUpload) {
+                        ProxyState.addBytesUp(read.toLong())
+                    } else {
+                        ProxyState.addBytesDown(read.toLong())
+                    }
                 }
             }
+        } finally {
+            ByteBufferPool.release(buffer)
         }
+    }
+
+    private fun isNormalAbort(e: Throwable): Boolean {
+        val msg = e.message.orEmpty().lowercase()
+        return msg.contains("broken pipe") || msg.contains("connection reset") || msg.contains("socket closed")
     }
 
     private fun sendBadGateway(socket: Socket, reason: String) {
@@ -469,11 +561,11 @@ class WatchProxyService : Service() {
         private const val TAG = "WatchProxyService"
         private const val NOTIFICATION_CHANNEL_ID = "wearbtproxy_wear_proxy"
         private const val NOTIFICATION_ID = 4201
-        private const val BUFFER_SIZE = 32 * 1024
         private const val OPEN_TIMEOUT_SEC = 10L
         private const val NODE_CACHE_TTL_MS = 10_000L
         private const val CLIENT_SO_TIMEOUT_MS = 120_000
         private const val HALF_CLOSE_TIMEOUT_MS = 15_000
+        private const val MAX_BIND_RETRIES = 4
 
         const val ACTION_START = "com.wearbtproxy.wear.ACTION_START"
         const val ACTION_STOP = "com.wearbtproxy.wear.ACTION_STOP"

@@ -31,9 +31,10 @@ object WatchProxyTester {
     }
 
     fun runTest(context: Context): TestResult {
+        val appContext = context.applicationContext
         if (!ProxyState.snapshot.value.isRunning) {
-            val msg = "Сначала запустите прокси на часах (127.0.0.1:${ProxyConfig.LOCAL_PORT} не слушает)"
-            ProxyState.setCheckMessage(msg, ok = false)
+            val msg = appContext.getString(R.string.wear_err_start_first, ProxyConfig.LOCAL_PORT)
+            ProxyState.setCheckMessage(msg, ok = false, upstreamInternetError = false)
             return TestResult(ok = false, latencyMs = 0L, message = msg, details = msg)
         }
 
@@ -55,29 +56,32 @@ object WatchProxyTester {
             val elapsedMs = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
 
             if (code == HttpURLConnection.HTTP_NO_CONTENT || code in 200..299) {
-                val msg = "Успешно • $elapsedMs мс (HTTPS $code)"
-                ProxyState.setCheckMessage(msg, ok = true)
+                val msg = appContext.getString(R.string.wear_test_ok, elapsedMs, code)
+                ProxyState.setCheckMessage(msg, ok = true, upstreamInternetError = false)
                 TestResult(ok = true, latencyMs = elapsedMs, message = msg, details = "HTTPS $code")
             } else {
-                val msg = "Ошибка HTTP $code • $elapsedMs мс"
-                ProxyState.setCheckMessage(msg, ok = false)
+                val msg = appContext.getString(R.string.wear_test_http_err, code, elapsedMs)
+                ProxyState.setCheckMessage(msg, ok = false, upstreamInternetError = true)
                 TestResult(ok = false, latencyMs = elapsedMs, message = msg, details = "HTTP $code")
             }
         } catch (e: Exception) {
             val raw = e.message.orEmpty()
+            var upstreamErr = true
             val friendly = when {
-                e is ConnectException || raw.contains("ECONNREFUSED", ignoreCase = true) ->
-                    "Сначала запустите прокси на часах (127.0.0.1:${ProxyConfig.LOCAL_PORT} не слушает)"
+                e is ConnectException || raw.contains("ECONNREFUSED", ignoreCase = true) -> {
+                    upstreamErr = false
+                    appContext.getString(R.string.wear_err_start_first, ProxyConfig.LOCAL_PORT)
+                }
                 raw.contains("502") ->
-                    "Телефон недоступен или выключен VPN на телефоне (HTTP 502)"
+                    appContext.getString(R.string.wear_err_502)
                 e is SocketTimeoutException ->
-                    "Таймаут ответа — проверьте VPN и подключение к телефону"
+                    appContext.getString(R.string.wear_err_timeout)
                 raw.contains("closed", ignoreCase = true) || raw.contains("EOF", ignoreCase = true) ->
-                    "Связь оборвана — проверьте, включён ли VPN и локальный HTTP-порт на телефоне"
+                    appContext.getString(R.string.wear_err_closed)
                 else ->
-                    "Ошибка моста: ${raw.ifBlank { e.javaClass.simpleName }}"
+                    appContext.getString(R.string.wear_err_generic, raw.ifBlank { e.javaClass.simpleName })
             }
-            ProxyState.setCheckMessage(friendly, ok = false)
+            ProxyState.setCheckMessage(friendly, ok = false, upstreamInternetError = upstreamErr)
             TestResult(ok = false, latencyMs = 0L, message = friendly, details = friendly)
         } finally {
             runCatching { connection?.disconnect() }

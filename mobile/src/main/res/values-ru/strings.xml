@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WearBTProxy</string>
+    <string name="subtitle_header">Bluetooth-мост для Wear OS без Wi-Fi и Hotspot</string>
+
+    <string name="status_disabled">Выключен</string>
+    <string name="status_no_watch">Нет связи с часами</string>
+    <string name="status_no_internet">Нет выхода в сеть</string>
+    <string name="status_traffic">Трафик (%1$d)</string>
+    <string name="status_connected_working">Подключено и работает</string>
+
+    <string name="bridge_title">Bluetooth-мост ChannelClient</string>
+    <string name="bridge_subtitle">Принимает трафик с часов (127.0.0.1:8899) и отправляет в локальный HTTP-порт VPN</string>
+    <string name="port_section_title">Локальный HTTP-порт VPN-клиента (127.0.0.1)</string>
+    <string name="custom_port_label">Свой порт (1-65535)</string>
+    <string name="btn_save">Сохранить</string>
+    <string name="btn_probe_port">Проверить доступность 127.0.0.1:%1$d</string>
+
+    <string name="direct_fallback_title">Прямой выход, если порт VPN недоступен</string>
+    <string name="direct_fallback_subtitle">Если VPN выключен и порт не отвечает, телефон пустит трафик часов напрямую в интернет</string>
+
+    <string name="watch_status_label">Часы: %1$s</string>
+    <string name="watch_not_found">не найдены</string>
+    <string name="watch_refresh_desc">Обновить статус часов</string>
+    <string name="watch_stats">Каналов: %1$d | ↑ %2$s  ↓ %3$s</string>
+    <string name="watch_stats_with_fallback">Каналов: %1$d | Прямых: %2$d | ↑ %3$s  ↓ %4$s</string>
+    <string name="btn_e2e_test">Тест соединения через часы</string>
+    <string name="btn_e2e_testing">Проверка через часы…</string>
+    <string name="last_error_prefix">Последняя ошибка: %1$s</string>
+
+    <string name="battery_title">Работа в фоне</string>
+    <string name="battery_desc_ok">Исключение из оптимизации батареи активно (в простое тратит 0%)</string>
+    <string name="battery_desc_warn">Разрешите работу без ограничений, чтобы система не обрывала каналы при погасшем экране</string>
+    <string name="btn_disable_battery_opt">Отключить оптимизацию батареи</string>
+    <string name="battery_badge_ok">Ограничения батареи отключены</string>
+
+    <string name="adb_title">Настройка часов через ADB</string>
+    <string name="adb_subtitle">Включите авто-управление прокси через WRITE_SECURE_SETTINGS или задайте http_proxy вручную</string>
+    <string name="adb_comment_basic"># 1. Базовая настройка (1 раз):</string>
+    <string name="adb_comment_perm"># 2. Право авто-переключения и авто-сброса:</string>
+    <string name="btn_copy_all">Копировать все команды</string>
+    <string name="btn_copy_basic">Базовая настройка</string>
+    <string name="btn_copy_perm">Выдача прав</string>
+    <string name="label_all_adb">Все команды ADB</string>
+    <string name="label_basic_adb">Команды базовой настройки</string>
+    <string name="label_perm_adb">Команда выдачи прав</string>
+
+    <string name="notif_channel_name">WearBTProxy Мост</string>
+    <string name="notif_channel_desc">Активен при пересылке трафика часов в локальный VPN-прокси</string>
+    <string name="notif_title">WearBTProxy активен</string>
+    <string name="notif_text">Мост Wear OS -> 127.0.0.1:%1$d</string>
+
+    <string name="snack_bridge_on">Bluetooth-мост включён</string>
+    <string name="snack_bridge_off">Bluetooth-мост отключён</string>
+    <string name="snack_fallback_on">Прямой выход при недоступном VPN включён</string>
+    <string name="snack_fallback_off">Прямой выход при недоступном VPN отключён</string>
+    <string name="snack_port_saved">Сохранён порт: 127.0.0.1:%1$d</string>
+    <string name="snack_copied">%1$s скопированы</string>
+
+    <string name="probe_ok">OK: локальный прокси отвечает на 127.0.0.1:%1$d</string>
+    <string name="probe_refused">Порт 127.0.0.1:%1$d недоступен — проверьте, включён ли VPN и локальный HTTP-порт</string>
+    <string name="probe_timeout">Таймаут подключения к 127.0.0.1:%1$d — проверьте VPN-клиент</string>
+    <string name="probe_generic">Порт 127.0.0.1:%1$d недоступен</string>
+    <string name="probe_generic_detail">Порт 127.0.0.1:%1$d недоступен (%2$s)</string>
+
+    <string name="err_no_watch">Часы не подключены по Bluetooth</string>
+    <string name="err_e2e_timeout">Таймаут ответа от часов (проверьте, установлено ли WearBTProxy на часах)</string>
+    <string name="err_e2e_send">Ошибка отправки теста на часы: %1$s</string>
+    <string name="err_e2e_empty">Пустой ответ от часов</string>
+    <string name="err_e2e_generic">Ошибка соединения через часы</string>
+    <string name="e2e_success_ms">Успешно • %1$d мс (%2$s)</string>
+    <string name="e2e_success_simple">Успешно (%1$s)</string>
+    <string name="err_port_generic">127.0.0.1:%1$d — %2$s</string>
+    <string name="err_connection_failed">ошибка подключения</string>
+</resources>

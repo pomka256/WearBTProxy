@@ -24,6 +24,9 @@ class WatchWearableListenerService : WearableListenerService() {
                 context = applicationContext,
                 isPeerConnected = resolvedNode != null
             )
+            if (resolvedNode != null && ProxyConfig.isEnabled(applicationContext) && !ProxyState.snapshot.value.isRunning) {
+                WatchProxyService.start(applicationContext)
+            }
         }
     }
 
@@ -34,6 +37,9 @@ class WatchWearableListenerService : WearableListenerService() {
             context = applicationContext,
             isPeerConnected = node != null
         )
+        if (node != null && ProxyConfig.isEnabled(applicationContext) && !ProxyState.snapshot.value.isRunning) {
+            WatchProxyService.start(applicationContext)
+        }
     }
 
     override fun onMessageReceived(messageEvent: MessageEvent) {

@@ -2,5 +2,64 @@
 <resources>
     <string name="app_name">WearBTProxy</string>
     <string name="tile_label">WearBTProxy</string>
-    <string name="tile_description">Статус и переключение Bluetooth-прокси</string>
+    <string name="tile_description">Bluetooth proxy status and quick toggle</string>
+
+    <string name="wear_notif_channel_name">WearBTProxy Bluetooth Proxy</string>
+    <string name="wear_notif_channel_desc">Local HTTP proxy 127.0.0.1:8899 over Bluetooth</string>
+    <string name="wear_notif_title">WearBTProxy active</string>
+    <string name="wear_notif_text">127.0.0.1:%1$d -> phone</string>
+    <string name="wear_notif_stop">Stop</string>
+
+    <string name="wear_health_working">Connected &amp; working</string>
+    <string name="wear_health_no_phone">No connection to phone</string>
+    <string name="wear_health_no_net">No internet access via phone</string>
+    <string name="wear_health_stopped">Proxy stopped</string>
+
+    <string name="wear_label_phone">Phone</string>
+    <string name="wear_label_server">Server</string>
+    <string name="wear_label_http_proxy">http_proxy</string>
+    <string name="wear_label_auto_perms">Auto perms</string>
+
+    <string name="wear_val_not_connected">not connected</string>
+    <string name="wear_val_stopped">stopped</string>
+    <string name="wear_val_off">off (:0)</string>
+    <string name="wear_val_unknown">unknown</string>
+    <string name="wear_val_granted">granted</string>
+    <string name="wear_val_not_granted_adb">none (ADB)</string>
+
+    <string name="wear_btn_stop_proxy">Stop proxy</string>
+    <string name="wear_btn_start_proxy">Start proxy</string>
+    <string name="wear_sub_manages_both">Manages server &amp; http_proxy</string>
+    <string name="wear_sub_port_only">Local port 8899 only</string>
+
+    <string name="wear_toggle_auto_reset">Auto-reset w/o BT</string>
+    <string name="wear_sub_auto_reset_on">Reset to :0 on disconnect</string>
+    <string name="wear_sub_needs_perm">Needs WRITE_SECURE_SETTINGS</string>
+    <string name="wear_adb_hint_title">Grant via ADB for auto mode:</string>
+
+    <string name="wear_btn_test">Check bridge</string>
+    <string name="wear_btn_testing">Checking…</string>
+    <string name="wear_testing_status">Testing over Bluetooth…</string>
+    <string name="wear_stats_line">Active: %1$d | Total: %2$d • ↑%3$s ↓%4$s</string>
+    <string name="wear_btn_battery">Unrestricted battery</string>
+
+    <string name="wear_err_start_first">Start proxy on the watch first (127.0.0.1:%1$d is not listening)</string>
+    <string name="wear_test_ok">Success • %1$d ms (HTTPS %2$d)</string>
+    <string name="wear_test_http_err">HTTP %1$d error • %2$d ms</string>
+    <string name="wear_err_502">No internet via phone (VPN off or unreachable, HTTP 502)</string>
+    <string name="wear_err_timeout">Response timed out — check phone VPN &amp; Bluetooth link</string>
+    <string name="wear_err_closed">No internet via phone — check if phone VPN &amp; local HTTP port are running</string>
+    <string name="wear_err_generic">Bridge error: %1$s</string>
+    <string name="wear_err_no_phone">No connection to phone</string>
+    <string name="wear_err_port">Port %1$d error: %2$s</string>
+    <string name="wear_err_channel">Bluetooth channel error</string>
+
+    <string name="tile_proxy_active">Proxy: 127.0.0.1:%1$d</string>
+    <string name="tile_proxy_stopped">Proxy stopped</string>
+    <string name="tile_phone_connected">Phone: %1$s</string>
+    <string name="tile_phone_disconnected">No connection to phone</string>
+    <string name="tile_sys_auto">System: %1$s</string>
+    <string name="tile_sys_manual">System: %1$s (manual)</string>
+    <string name="tile_btn_turn_off">Turn off</string>
+    <string name="tile_btn_turn_on">Turn on</string>
 </resources>

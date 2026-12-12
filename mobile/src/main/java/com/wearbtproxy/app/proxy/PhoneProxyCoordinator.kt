@@ -8,12 +8,12 @@ import android.util.Log
 import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.Wearable
+import com.wearbtproxy.app.R
 import com.wearbtproxy.app.data.ProxyPreferences
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
@@ -22,11 +22,12 @@ import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
-import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.ThreadFactory
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 object PhoneProxyCoordinator {
     private const val TAG = "PhoneProxyCoordinator"
@@ -40,12 +41,23 @@ object PhoneProxyCoordinator {
     private const val DIRECT_CONNECT_TIMEOUT_MS = 8_000
     private const val STREAM_OPEN_TIMEOUT_SEC = 10L
     private const val UPSTREAM_SO_TIMEOUT_MS = 120_000
-    private const val HALF_CLOSE_TIMEOUT_MS = 15_000
     private const val IDLE_GRACE_MS = 20_000L
-    private const val BUFFER_SIZE = 32 * 1024
-    private const val MAX_HTTP_HEADER_BYTES = 64 * 1024
 
-    private val executor = Executors.newCachedThreadPool()
+    private val threadCounter = AtomicInteger(1)
+    private val executor = ThreadPoolExecutor(
+        2,
+        64,
+        30L,
+        TimeUnit.SECONDS,
+        SynchronousQueue(),
+        ThreadFactory { runnable ->
+            Thread(runnable, "WearBTPhone-${threadCounter.getAndIncrement()}").apply {
+                isDaemon = true
+            }
+        },
+        ThreadPoolExecutor.CallerRunsPolicy()
+    )
+
     private val activeSockets = ConcurrentHashMap<ChannelClient.Channel, Socket>()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val wakeLockGuard = Any()
@@ -109,7 +121,7 @@ object PhoneProxyCoordinator {
                 )
                 val targetNode = nodes.firstOrNull { it.isNearby } ?: nodes.firstOrNull()
                 if (targetNode == null) {
-                    return@runCatching false to "Часы не подключены по Bluetooth"
+                    return@runCatching false to appContext.getString(R.string.err_no_watch)
                 }
                 PhoneProxyState.setConnectedWatchName(targetNode.displayName)
 
@@ -124,11 +136,12 @@ object PhoneProxyCoordinator {
                 )
 
                 val rawResponse = withTimeoutOrNull(14_000L) { deferred.await() }
-                    ?: return@runCatching false to "Таймаут ответа от часов (проверьте, установлено ли WearBTProxy на часах)"
+                    ?: return@runCatching false to appContext.getString(R.string.err_e2e_timeout)
 
-                parseE2eResponse(rawResponse)
+                parseE2eResponse(appContext, rawResponse)
             }.getOrElse { e ->
-                false to "Ошибка отправки теста на часы: ${e.message ?: "проверьте соединение"}"
+                val detail = e.message.orEmpty().ifBlank { e.javaClass.simpleName }
+                false to appContext.getString(R.string.err_e2e_send, detail)
             }.also {
                 pendingE2eDeferred = null
             }
@@ -138,24 +151,26 @@ object PhoneProxyCoordinator {
         return result
     }
 
-    private fun parseE2eResponse(raw: String): Pair<Boolean, String> {
+    private fun parseE2eResponse(context: Context, raw: String): Pair<Boolean, String> {
         val parts = raw.split('|', limit = 3)
         return when (parts.firstOrNull()) {
             "OK" -> {
                 val ms = parts.getOrNull(1)?.toLongOrNull()
-                val details = parts.getOrNull(2)?.takeIf { it.isNotBlank() }
-                val summary = buildString {
-                    append("Успешно")
-                    if (ms != null) append(" • $ms мс")
-                    if (details != null) append(" ($details)")
+                val details = parts.getOrNull(2)?.takeIf { it.isNotBlank() } ?: "HTTPS 204"
+                val summary = if (ms != null) {
+                    context.getString(R.string.e2e_success_ms, ms, details)
+                } else {
+                    context.getString(R.string.e2e_success_simple, details)
                 }
                 true to summary
             }
             "ERR" -> {
-                val msg = parts.getOrNull(1).orEmpty().ifBlank { "Ошибка соединения через часы" }
+                val msg = parts.getOrNull(1).orEmpty().ifBlank {
+                    context.getString(R.string.err_e2e_generic)
+                }
                 false to msg
             }
-            else -> false to raw.ifBlank { "Пустой ответ от часов" }
+            else -> false to raw.ifBlank { context.getString(R.string.err_e2e_empty) }
         }
     }
 
@@ -181,7 +196,7 @@ object PhoneProxyCoordinator {
             } catch (e: IOException) {
                 if (!directFallbackEnabled) {
                     Log.w(TAG, "Local proxy connect failed on 127.0.0.1:$targetPort: ${e.message}")
-                    PhoneProxyState.setError(formatLocalPortError(targetPort, e))
+                    PhoneProxyState.setError(formatLocalPortError(appContext, targetPort, e))
                     return
                 }
                 null
@@ -201,13 +216,25 @@ object PhoneProxyCoordinator {
             if (localUpstream != null) {
                 upstream = localUpstream
                 activeSockets[channel] = upstream
-                pumpBidirectional(upstream, channelIn, channelOut, trailingBytes = ByteArray(0))
+                StreamForwarder.bridgeStreams(
+                    executor = executor,
+                    channelIn = channelIn,
+                    channelOut = channelOut,
+                    upstreamSocket = upstream,
+                    upstreamIn = upstream.getInputStream(),
+                    upstreamOut = upstream.getOutputStream(),
+                    trailingUploadBytes = ByteArray(0),
+                    onUploadBytes = PhoneProxyState::addBytesUp,
+                    onDownloadBytes = PhoneProxyState::addBytesDown
+                )
             } else {
                 upstream = bridgeDirectFallback(channel, channelIn, channelOut)
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Bridge error on port $targetPort: ${e.message}")
-            PhoneProxyState.setError(formatLocalPortError(targetPort, e))
+            if (!isNormalAbort(e)) {
+                Log.w(TAG, "Bridge error on port $targetPort: ${e.message}")
+                PhoneProxyState.setError(formatLocalPortError(appContext, targetPort, e))
+            }
         } finally {
             activeSockets.remove(channel)
             closeQuietly(channelIn)
@@ -227,242 +254,71 @@ object PhoneProxyCoordinator {
         channelIn: InputStream,
         channelOut: OutputStream
     ): Socket? {
-        val headResult = readHttpHead(channelIn) ?: return null
-        val headerText = headResult.headerBytes.toString(Charsets.ISO_8859_1)
-        val lines = headerText.split("\r\n")
-        val requestLine = lines.firstOrNull()?.trim().orEmpty()
-        val requestParts = requestLine.split(' ')
-        if (requestParts.size < 3) {
-            sendBadGateway(channelOut, "Unsupported request line for direct fallback")
-            return null
-        }
-
-        val method = requestParts[0].uppercase()
-        val target = requestParts[1]
-        val version = requestParts[2]
-        val headers = lines.drop(1).filter { it.isNotEmpty() }
-
-        return if (method == "CONNECT") {
-            val hostPort = parseHostPort(target, defaultPort = 443)
-            if (hostPort == null) {
-                sendBadGateway(channelOut, "Invalid CONNECT target: $target")
-                return null
+        val headResult = HttpProxyParser.readHttpHead(channelIn) ?: return null
+        return when (val parsed = HttpProxyParser.parseRequestHead(headResult.headerBytes)) {
+            is HttpProxyParser.ParsedProxyRequest.Invalid -> {
+                sendBadGateway(channelOut, parsed.reason)
+                null
             }
-            val direct = Socket().apply {
-                tcpNoDelay = true
-                soTimeout = UPSTREAM_SO_TIMEOUT_MS
-                connect(InetSocketAddress(hostPort.first, hostPort.second), DIRECT_CONNECT_TIMEOUT_MS)
-            }
-            activeSockets[channel] = direct
-            PhoneProxyState.onDirectFallbackUsed()
+            is HttpProxyParser.ParsedProxyRequest.Connect -> {
+                val direct = DirectAddressConnector.connect(
+                    host = parsed.host,
+                    port = parsed.port,
+                    connectTimeoutMs = DIRECT_CONNECT_TIMEOUT_MS,
+                    soTimeoutMs = UPSTREAM_SO_TIMEOUT_MS
+                )
+                activeSockets[channel] = direct
+                PhoneProxyState.onDirectFallbackUsed()
 
-            channelOut.write("HTTP/1.1 200 Connection Established\r\n\r\n".toByteArray(Charsets.US_ASCII))
-            channelOut.flush()
-
-            pumpBidirectional(direct, channelIn, channelOut, trailingBytes = headResult.trailingBytes)
-            direct
-        } else {
-            val parsedRequest = rewritePlainHttpRequest(method, target, version, headers)
-            if (parsedRequest == null) {
-                sendBadGateway(channelOut, "Cannot resolve target host for $target")
-                return null
-            }
-            val direct = Socket().apply {
-                tcpNoDelay = true
-                soTimeout = UPSTREAM_SO_TIMEOUT_MS
-                connect(InetSocketAddress(parsedRequest.host, parsedRequest.port), DIRECT_CONNECT_TIMEOUT_MS)
-            }
-            activeSockets[channel] = direct
-            PhoneProxyState.onDirectFallbackUsed()
-
-            val directOut = direct.getOutputStream()
-            directOut.write(parsedRequest.rawHeaderBytes)
-            if (headResult.trailingBytes.isNotEmpty()) {
-                directOut.write(headResult.trailingBytes)
-                PhoneProxyState.addBytesUp(headResult.trailingBytes.size.toLong())
-            }
-            directOut.flush()
-
-            pumpBidirectional(direct, channelIn, channelOut, trailingBytes = ByteArray(0))
-            direct
-        }
-    }
-
-    private fun pumpBidirectional(
-        upstream: Socket,
-        channelIn: InputStream,
-        channelOut: OutputStream,
-        trailingBytes: ByteArray
-    ) {
-        val upstreamIn = upstream.getInputStream()
-        val upstreamOut = upstream.getOutputStream()
-        if (trailingBytes.isNotEmpty()) {
-            upstreamOut.write(trailingBytes)
-            upstreamOut.flush()
-            PhoneProxyState.addBytesUp(trailingBytes.size.toLong())
-        }
-
-        val doneLatch = CountDownLatch(2)
-
-        val uploadFuture = executor.submit {
-            try {
-                pumpStream(channelIn, upstreamOut, isUploadFromWatch = true)
-                runCatching {
-                    upstreamOut.flush()
-                    upstream.shutdownOutput()
-                }
-                runCatching { upstream.soTimeout = HALF_CLOSE_TIMEOUT_MS }
-            } catch (_: IOException) {
-                closeQuietly(upstream)
-            } finally {
-                doneLatch.countDown()
-            }
-        }
-
-        try {
-            pumpStream(upstreamIn, channelOut, isUploadFromWatch = false)
-            runCatching {
+                channelOut.write("HTTP/1.1 200 Connection Established\r\n\r\n".toByteArray(Charsets.US_ASCII))
                 channelOut.flush()
-                channelOut.close()
-            }
-            runCatching { upstream.soTimeout = HALF_CLOSE_TIMEOUT_MS }
-        } catch (_: IOException) {
-            closeQuietly(upstream)
-        } finally {
-            doneLatch.countDown()
-        }
 
-        doneLatch.await(30, TimeUnit.SECONDS)
-        uploadFuture.cancel(true)
+                StreamForwarder.bridgeStreams(
+                    executor = executor,
+                    channelIn = channelIn,
+                    channelOut = channelOut,
+                    upstreamSocket = direct,
+                    upstreamIn = direct.getInputStream(),
+                    upstreamOut = direct.getOutputStream(),
+                    trailingUploadBytes = headResult.trailingBytes,
+                    onUploadBytes = PhoneProxyState::addBytesUp,
+                    onDownloadBytes = PhoneProxyState::addBytesDown
+                )
+                direct
+            }
+            is HttpProxyParser.ParsedProxyRequest.PlainHttp -> {
+                val direct = DirectAddressConnector.connect(
+                    host = parsed.host,
+                    port = parsed.port,
+                    connectTimeoutMs = DIRECT_CONNECT_TIMEOUT_MS,
+                    soTimeoutMs = UPSTREAM_SO_TIMEOUT_MS
+                )
+                activeSockets[channel] = direct
+                PhoneProxyState.onDirectFallbackUsed()
+
+                val directOut = direct.getOutputStream()
+                directOut.write(parsed.rawHeaderBytes)
+                directOut.flush()
+
+                StreamForwarder.bridgeStreams(
+                    executor = executor,
+                    channelIn = channelIn,
+                    channelOut = channelOut,
+                    upstreamSocket = direct,
+                    upstreamIn = direct.getInputStream(),
+                    upstreamOut = directOut,
+                    trailingUploadBytes = headResult.trailingBytes,
+                    onUploadBytes = PhoneProxyState::addBytesUp,
+                    onDownloadBytes = PhoneProxyState::addBytesDown
+                )
+                direct
+            }
+        }
     }
 
-    private data class HttpHeadReadResult(
-        val headerBytes: ByteArray,
-        val trailingBytes: ByteArray
-    )
-
-    private fun readHttpHead(input: InputStream): HttpHeadReadResult? {
-        val accumulator = ByteArrayOutputStream()
-        val buf = ByteArray(4096)
-        while (accumulator.size() < MAX_HTTP_HEADER_BYTES) {
-            val read = input.read(buf)
-            if (read == -1) return null
-            if (read > 0) {
-                accumulator.write(buf, 0, read)
-                val all = accumulator.toByteArray()
-                val headerEnd = findHeaderEnd(all)
-                if (headerEnd != -1) {
-                    val headerBytes = all.copyOfRange(0, headerEnd)
-                    val trailing = if (headerEnd + 4 < all.size) {
-                        all.copyOfRange(headerEnd + 4, all.size)
-                    } else {
-                        ByteArray(0)
-                    }
-                    return HttpHeadReadResult(headerBytes, trailing)
-                }
-            }
-        }
-        return null
-    }
-
-    private fun findHeaderEnd(bytes: ByteArray): Int {
-        for (i in 0..bytes.size - 4) {
-            if (bytes[i] == '\r'.code.toByte() &&
-                bytes[i + 1] == '\n'.code.toByte() &&
-                bytes[i + 2] == '\r'.code.toByte() &&
-                bytes[i + 3] == '\n'.code.toByte()
-            ) {
-                return i
-            }
-        }
-        return -1
-    }
-
-    private data class RewrittenHttpRequest(
-        val host: String,
-        val port: Int,
-        val rawHeaderBytes: ByteArray
-    )
-
-    private fun rewritePlainHttpRequest(
-        method: String,
-        target: String,
-        version: String,
-        headers: List<String>
-    ): RewrittenHttpRequest? {
-        var host: String? = null
-        var port = 80
-        var originPath = target
-
-        if (target.startsWith("http://", ignoreCase = true) ||
-            target.startsWith("https://", ignoreCase = true)
-        ) {
-            val uri = runCatching { URI(target) }.getOrNull() ?: return null
-            host = uri.host ?: return null
-            port = if (uri.port > 0) uri.port else if (uri.scheme.equals("https", true)) 443 else 80
-            val rawPath = uri.rawPath?.takeIf { it.isNotEmpty() } ?: "/"
-            val rawQuery = uri.rawQuery?.let { "?$it" }.orEmpty()
-            originPath = "$rawPath$rawQuery"
-        } else {
-            val hostHeader = headers.firstOrNull {
-                it.startsWith("host:", ignoreCase = true)
-            }?.substringAfter(':')?.trim()
-            val parsed = hostHeader?.let { parseHostPort(it, defaultPort = 80) } ?: return null
-            host = parsed.first
-            port = parsed.second
-        }
-
-        val sb = StringBuilder()
-        sb.append(method).append(' ').append(originPath).append(' ').append(version).append("\r\n")
-        var hasHostHeader = false
-        for (line in headers) {
-            val lower = line.lowercase()
-            if (lower.startsWith("proxy-connection:") || lower.startsWith("proxy-authorization:")) {
-                continue
-            }
-            if (lower.startsWith("host:")) {
-                hasHostHeader = true
-            }
-            sb.append(line).append("\r\n")
-        }
-        if (!hasHostHeader) {
-            sb.append("Host: ").append(host)
-            if (port != 80) sb.append(':').append(port)
-            sb.append("\r\n")
-        }
-        sb.append("\r\n")
-
-        return RewrittenHttpRequest(
-            host = host,
-            port = port,
-            rawHeaderBytes = sb.toString().toByteArray(Charsets.ISO_8859_1)
-        )
-    }
-
-    private fun parseHostPort(authority: String, defaultPort: Int): Pair<String, Int>? {
-        val trimmed = authority.trim()
-        if (trimmed.isEmpty()) return null
-        return if (trimmed.startsWith("[")) {
-            val closeIdx = trimmed.indexOf(']')
-            if (closeIdx <= 1) return null
-            val host = trimmed.substring(1, closeIdx)
-            val rest = trimmed.substring(closeIdx + 1)
-            val port = if (rest.startsWith(":")) {
-                rest.substring(1).toIntOrNull() ?: return null
-            } else {
-                defaultPort
-            }
-            host to port
-        } else {
-            val colonIdx = trimmed.lastIndexOf(':')
-            if (colonIdx > 0) {
-                val host = trimmed.substring(0, colonIdx)
-                val port = trimmed.substring(colonIdx + 1).toIntOrNull() ?: return null
-                host to port
-            } else {
-                trimmed to defaultPort
-            }
-        }
+    private fun isNormalAbort(e: Throwable): Boolean {
+        val msg = e.message.orEmpty().lowercase()
+        return msg.contains("broken pipe") || msg.contains("connection reset") || msg.contains("socket closed")
     }
 
     private fun sendBadGateway(output: OutputStream, reason: String) {
@@ -474,37 +330,19 @@ object PhoneProxyCoordinator {
         }
     }
 
-    private fun formatLocalPortError(targetPort: Int, e: Throwable): String {
+    private fun formatLocalPortError(context: Context, targetPort: Int, e: Throwable): String {
         val msg = e.message.orEmpty()
         return when {
             e is ConnectException || msg.contains("ECONNREFUSED", ignoreCase = true) ->
-                "Порт 127.0.0.1:$targetPort недоступен — проверьте, включён ли VPN и локальный HTTP-порт"
+                context.getString(R.string.probe_refused, targetPort)
             e is SocketTimeoutException ->
-                "Таймаут подключения к 127.0.0.1:$targetPort — проверьте VPN-клиент"
+                context.getString(R.string.probe_timeout, targetPort)
             else ->
-                "127.0.0.1:$targetPort — ${msg.ifBlank { "ошибка подключения" }}"
-        }
-    }
-
-    @Throws(IOException::class)
-    private fun pumpStream(
-        input: InputStream,
-        output: OutputStream,
-        isUploadFromWatch: Boolean
-    ) {
-        val buffer = ByteArray(BUFFER_SIZE)
-        while (true) {
-            val read = input.read(buffer)
-            if (read == -1) break
-            if (read > 0) {
-                output.write(buffer, 0, read)
-                output.flush()
-                if (isUploadFromWatch) {
-                    PhoneProxyState.addBytesUp(read.toLong())
-                } else {
-                    PhoneProxyState.addBytesDown(read.toLong())
-                }
-            }
+                context.getString(
+                    R.string.err_port_generic,
+                    targetPort,
+                    msg.ifBlank { context.getString(R.string.err_connection_failed) }
+                )
         }
     }
 

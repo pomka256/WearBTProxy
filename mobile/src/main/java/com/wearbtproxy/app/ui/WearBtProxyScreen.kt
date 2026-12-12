@@ -56,11 +56,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.wearbtproxy.app.R
 import com.wearbtproxy.app.data.ProxyConfig
 import com.wearbtproxy.app.data.ProxyPreferences
 import com.wearbtproxy.app.proxy.PhoneProxySnapshot
@@ -119,16 +121,28 @@ fun WearBtProxyScreen(
     val permissionCommand = "adb shell pm grant $appPackageName android.permission.WRITE_SECURE_SETTINGS"
     val allAdbCommands = "$WATCH_ADB_BASIC_COMMANDS\n$permissionCommand"
 
+    val hasWatch = proxySnapshot.connectedWatchName != null
+    val hasUpstreamFailure = !config.directFallbackEnabled &&
+        ((localPortProbeResult?.first == false) || !proxySnapshot.lastError.isNullOrBlank())
+
     val statusColor = when {
         !config.enabled -> TextSecondary
+        !hasWatch -> StatusError
+        hasUpstreamFailure -> StatusError
         proxySnapshot.activeConnections > 0 -> StatusSuccess
-        else -> AccentBlue
+        else -> StatusSuccess
     }
     val statusLabel = when {
-        !config.enabled -> "Выключен"
-        proxySnapshot.activeConnections > 0 -> "Трафик (${proxySnapshot.activeConnections})"
-        else -> "Ожидание"
+        !config.enabled -> stringResource(R.string.status_disabled)
+        !hasWatch -> stringResource(R.string.status_no_watch)
+        hasUpstreamFailure -> stringResource(R.string.status_no_internet)
+        proxySnapshot.activeConnections > 0 -> stringResource(R.string.status_traffic, proxySnapshot.activeConnections)
+        else -> stringResource(R.string.status_connected_working)
     }
+
+    val labelAllAdb = stringResource(R.string.label_all_adb)
+    val labelBasicAdb = stringResource(R.string.label_basic_adb)
+    val labelPermAdb = stringResource(R.string.label_perm_adb)
 
     Scaffold(
         containerColor = GraphiteBg,
@@ -150,15 +164,15 @@ fun WearBtProxyScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
-                        text = "WearBTProxy",
+                        text = stringResource(R.string.app_name),
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
                     Text(
-                        text = "Bluetooth-мост для Wear OS без Wi-Fi и Hotspot",
+                        text = stringResource(R.string.subtitle_header),
                         fontSize = 12.sp,
                         color = TextSecondary
                     )
@@ -166,19 +180,18 @@ fun WearBtProxyScreen(
                 Surface(
                     shape = InnerShape,
                     color = GraphiteSurface,
-                    border = BorderStroke(1.dp, GraphiteStroke)
+                    border = BorderStroke(1.dp, statusColor.copy(alpha = 0.4f))
                 ) {
                     Text(
                         text = statusLabel,
                         color = statusColor,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
             }
 
-            // Bridge toggle, port configuration & direct fallback
             Card(
                 shape = CardShape,
                 colors = CardDefaults.cardColors(containerColor = GraphiteSurface),
@@ -199,13 +212,13 @@ fun WearBtProxyScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(
-                                text = "Bluetooth-мост ChannelClient",
+                                text = stringResource(R.string.bridge_title),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
                             )
                             Text(
-                                text = "Принимает трафик с часов (127.0.0.1:8899) и отправляет в локальный HTTP-порт VPN",
+                                text = stringResource(R.string.bridge_subtitle),
                                 fontSize = 12.sp,
                                 color = TextSecondary
                             )
@@ -220,7 +233,7 @@ fun WearBtProxyScreen(
                     HorizontalDivider(color = GraphiteStroke)
 
                     Text(
-                        text = "Локальный HTTP-порт VPN-клиента (127.0.0.1)",
+                        text = stringResource(R.string.port_section_title),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = TextPrimary
@@ -272,7 +285,7 @@ fun WearBtProxyScreen(
                             singleLine = true,
                             isError = portInput.isNotEmpty() && !isPortValid,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            label = { Text("Свой порт (1-65535)") },
+                            label = { Text(stringResource(R.string.custom_port_label)) },
                             placeholder = { Text(ProxyPreferences.DEFAULT_PORT.toString()) },
                             shape = InnerShape,
                             colors = OutlinedTextFieldDefaults.colors(
@@ -304,7 +317,7 @@ fun WearBtProxyScreen(
                             ),
                             modifier = Modifier.height(52.dp)
                         ) {
-                            Text("Сохранить", fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.btn_save), fontWeight = FontWeight.SemiBold)
                         }
                     }
 
@@ -325,7 +338,7 @@ fun WearBtProxyScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Проверить доступность 127.0.0.1:${parsedPort ?: config.port}")
+                        Text(stringResource(R.string.btn_probe_port, parsedPort ?: config.port))
                     }
 
                     localPortProbeResult?.let { (ok, message) ->
@@ -343,13 +356,13 @@ fun WearBtProxyScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(
-                                text = "Прямой выход, если порт VPN недоступен",
+                                text = stringResource(R.string.direct_fallback_title),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
                             )
                             Text(
-                                text = "Если VPN выключен и порт не отвечает, телефон пустит трафик часов напрямую в интернет",
+                                text = stringResource(R.string.direct_fallback_subtitle),
                                 fontSize = 11.sp,
                                 color = TextSecondary
                             )
@@ -363,7 +376,6 @@ fun WearBtProxyScreen(
                 }
             }
 
-            // Watch connection, traffic stats & End-to-End test
             Card(
                 shape = CardShape,
                 colors = CardDefaults.cardColors(containerColor = GraphiteSurface),
@@ -392,20 +404,33 @@ fun WearBtProxyScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Column {
+                                val watchDisplay = proxySnapshot.connectedWatchName
+                                    ?: stringResource(R.string.watch_not_found)
                                 Text(
-                                    text = "Часы: ${proxySnapshot.connectedWatchName ?: "не найдены"}",
+                                    text = stringResource(R.string.watch_status_label, watchDisplay),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (proxySnapshot.connectedWatchName != null) StatusSuccess else TextPrimary
+                                    color = if (hasWatch) StatusSuccess else StatusError
                                 )
-                                val fallbackNote = if (proxySnapshot.fallbackConnections > 0) {
-                                    " | Прямых: ${proxySnapshot.fallbackConnections}"
-                                } else {
-                                    ""
-                                }
+                                val upText = formatBytes(proxySnapshot.bytesUp)
+                                val downText = formatBytes(proxySnapshot.bytesDown)
                                 Text(
-                                    text = "Каналов: ${proxySnapshot.totalConnections}$fallbackNote | " +
-                                        "↑ ${formatBytes(proxySnapshot.bytesUp)}  ↓ ${formatBytes(proxySnapshot.bytesDown)}",
+                                    text = if (proxySnapshot.fallbackConnections > 0) {
+                                        stringResource(
+                                            R.string.watch_stats_with_fallback,
+                                            proxySnapshot.totalConnections,
+                                            proxySnapshot.fallbackConnections,
+                                            upText,
+                                            downText
+                                        )
+                                    } else {
+                                        stringResource(
+                                            R.string.watch_stats,
+                                            proxySnapshot.totalConnections,
+                                            upText,
+                                            downText
+                                        )
+                                    },
                                     fontSize = 12.sp,
                                     color = TextSecondary
                                 )
@@ -414,7 +439,7 @@ fun WearBtProxyScreen(
                         IconButton(onClick = onRefreshWatchNode) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Обновить статус часов",
+                                contentDescription = stringResource(R.string.watch_refresh_desc),
                                 tint = AccentBlue
                             )
                         }
@@ -439,7 +464,7 @@ fun WearBtProxyScreen(
                                 color = AccentBlue
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Проверка через часы...", fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.btn_e2e_testing), fontWeight = FontWeight.SemiBold)
                         } else {
                             Icon(
                                 imageVector = Icons.Rounded.Speed,
@@ -447,7 +472,7 @@ fun WearBtProxyScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Тест соединения через часы", fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.btn_e2e_test), fontWeight = FontWeight.SemiBold)
                         }
                     }
 
@@ -456,12 +481,11 @@ fun WearBtProxyScreen(
                     }
 
                     proxySnapshot.lastError?.let { errorText ->
-                        StatusBanner(ok = false, text = "Последняя ошибка: $errorText")
+                        StatusBanner(ok = false, text = stringResource(R.string.last_error_prefix, errorText))
                     }
                 }
             }
 
-            // Battery optimization exemption
             Card(
                 shape = CardShape,
                 colors = CardDefaults.cardColors(containerColor = GraphiteSurface),
@@ -485,17 +509,15 @@ fun WearBtProxyScreen(
                         )
                         Column {
                             Text(
-                                text = "Работа в фоне",
+                                text = stringResource(R.string.battery_title),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
                             )
                             Text(
-                                text = if (isIgnoringBatteryOptimizations) {
-                                    "Исключение из оптимизации батареи активно (в простое тратит 0%)"
-                                } else {
-                                    "Разрешите работу без ограничений, чтобы система не обрывала каналы при погасшем экране"
-                                },
+                                text = stringResource(
+                                    if (isIgnoringBatteryOptimizations) R.string.battery_desc_ok else R.string.battery_desc_warn
+                                ),
                                 fontSize = 12.sp,
                                 color = TextSecondary
                             )
@@ -510,7 +532,7 @@ fun WearBtProxyScreen(
                             border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.65f)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentBlue)
                         ) {
-                            Text("Отключить оптимизацию батареи", fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.btn_disable_battery_opt), fontWeight = FontWeight.SemiBold)
                         }
                     } else {
                         Surface(
@@ -531,7 +553,7 @@ fun WearBtProxyScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "Ограничения батареи отключены",
+                                    text = stringResource(R.string.battery_badge_ok),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = StatusSuccess
@@ -542,7 +564,6 @@ fun WearBtProxyScreen(
                 }
             }
 
-            // Watch ADB setup snippet
             Card(
                 shape = CardShape,
                 colors = CardDefaults.cardColors(containerColor = GraphiteSurface),
@@ -566,13 +587,13 @@ fun WearBtProxyScreen(
                         )
                         Column {
                             Text(
-                                text = "Настройка часов через ADB",
+                                text = stringResource(R.string.adb_title),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
                             )
                             Text(
-                                text = "Включите авто-управление прокси через WRITE_SECURE_SETTINGS или задайте http_proxy вручную",
+                                text = stringResource(R.string.adb_subtitle),
                                 fontSize = 11.sp,
                                 color = TextSecondary
                             )
@@ -590,7 +611,7 @@ fun WearBtProxyScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "# 1. Базовая настройка (1 раз):",
+                                text = stringResource(R.string.adb_comment_basic),
                                 fontSize = 11.sp,
                                 color = AccentBlue
                             )
@@ -602,7 +623,7 @@ fun WearBtProxyScreen(
                                 color = TextSecondary
                             )
                             Text(
-                                text = "# 2. Право авто-переключения и авто-сброса:",
+                                text = stringResource(R.string.adb_comment_perm),
                                 fontSize = 11.sp,
                                 color = AccentBlue
                             )
@@ -617,7 +638,7 @@ fun WearBtProxyScreen(
                     }
 
                     Button(
-                        onClick = { onCopyAdbCommandsClick("Все команды ADB", allAdbCommands) },
+                        onClick = { onCopyAdbCommandsClick(labelAllAdb, allAdbCommands) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = InnerShape,
                         colors = ButtonDefaults.buttonColors(
@@ -631,7 +652,7 @@ fun WearBtProxyScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Копировать все команды", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.btn_copy_all), fontWeight = FontWeight.SemiBold)
                     }
 
                     Row(
@@ -640,25 +661,25 @@ fun WearBtProxyScreen(
                     ) {
                         OutlinedButton(
                             onClick = {
-                                onCopyAdbCommandsClick("Команды базовой настройки", WATCH_ADB_BASIC_COMMANDS)
+                                onCopyAdbCommandsClick(labelBasicAdb, WATCH_ADB_BASIC_COMMANDS)
                             },
                             modifier = Modifier.weight(1f),
                             shape = InnerShape,
                             border = BorderStroke(1.dp, GraphiteStroke),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
                         ) {
-                            Text("Базовая настройка", fontSize = 12.sp)
+                            Text(stringResource(R.string.btn_copy_basic), fontSize = 12.sp)
                         }
                         OutlinedButton(
                             onClick = {
-                                onCopyAdbCommandsClick("Команда выдачи прав", permissionCommand)
+                                onCopyAdbCommandsClick(labelPermAdb, permissionCommand)
                             },
                             modifier = Modifier.weight(1f),
                             shape = InnerShape,
                             border = BorderStroke(1.dp, GraphiteStroke),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
                         ) {
-                            Text("Выдача прав", fontSize = 12.sp)
+                            Text(stringResource(R.string.btn_copy_perm), fontSize = 12.sp)
                         }
                     }
                 }

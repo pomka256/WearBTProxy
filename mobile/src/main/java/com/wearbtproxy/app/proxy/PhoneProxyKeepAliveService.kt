@@ -69,10 +69,10 @@ class PhoneProxyKeepAliveService : Service() {
         val manager = getSystemService(NotificationManager::class.java) ?: return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "WearBTProxy Bridge",
+            getString(R.string.notif_channel_name),
             NotificationManager.IMPORTANCE_MIN
         ).apply {
-            description = "Active while forwarding Wear OS traffic to local VPN proxy"
+            description = getString(R.string.notif_channel_desc)
             setShowBadge(false)
             enableLights(false)
             enableVibration(false)
@@ -90,8 +90,8 @@ class PhoneProxyKeepAliveService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_proxy)
-            .setContentTitle("WearBTProxy active")
-            .setContentText("Forwarding Wear OS -> 127.0.0.1:$port")
+            .setContentTitle(getString(R.string.notif_title))
+            .setContentText(getString(R.string.notif_text, port))
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_MIN)
@@ -106,6 +106,7 @@ class PhoneProxyKeepAliveService : Service() {
         private const val ACTION_START = "com.wearbtproxy.app.proxy.ACTION_START"
         private const val ACTION_STOP = "com.wearbtproxy.app.proxy.ACTION_STOP"
 
+        @Synchronized
         fun start(context: Context) {
             val intent = Intent(context, PhoneProxyKeepAliveService::class.java).apply {
                 action = ACTION_START
@@ -117,6 +118,7 @@ class PhoneProxyKeepAliveService : Service() {
             }
         }
 
+        @Synchronized
         fun stop(context: Context) {
             if (!PhoneProxyState.snapshot.value.keepAliveActive) return
             val intent = Intent(context, PhoneProxyKeepAliveService::class.java).apply {

@@ -86,7 +86,9 @@ class MainActivity : ComponentActivity() {
                         ProxyPreferences.setEnabled(this, enabled)
                         scope.launch {
                             snackbarHostState.showSnackbar(
-                                if (enabled) "Bluetooth-мост включён" else "Bluetooth-мост отключён"
+                                getString(
+                                    if (enabled) R.string.snack_bridge_on else R.string.snack_bridge_off
+                                )
                             )
                         }
                     },
@@ -94,11 +96,9 @@ class MainActivity : ComponentActivity() {
                         ProxyPreferences.setDirectFallbackEnabled(this, enabled)
                         scope.launch {
                             snackbarHostState.showSnackbar(
-                                if (enabled) {
-                                    "Прямой выход при недоступном VPN включён"
-                                } else {
-                                    "Прямой выход при недоступном VPN отключён"
-                                }
+                                getString(
+                                    if (enabled) R.string.snack_fallback_on else R.string.snack_fallback_off
+                                )
                             )
                         }
                     },
@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity() {
                         ProxyPreferences.setPort(this, port)
                         probeResult = null
                         scope.launch {
-                            snackbarHostState.showSnackbar("Сохранён порт: 127.0.0.1:$port")
+                            snackbarHostState.showSnackbar(getString(R.string.snack_port_saved, port))
                         }
                     },
                     onProbeLocalPort = { port ->
@@ -129,7 +129,7 @@ class MainActivity : ComponentActivity() {
                         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                         clipboard?.setPrimaryClip(ClipData.newPlainText("WearBTProxy ADB", commands))
                         scope.launch {
-                            snackbarHostState.showSnackbar("$label скопированы")
+                            snackbarHostState.showSnackbar(getString(R.string.snack_copied, label))
                         }
                     }
                 )
@@ -143,16 +143,20 @@ class MainActivity : ComponentActivity() {
                 Socket().use { socket ->
                     socket.connect(InetSocketAddress("127.0.0.1", port), 2_000)
                 }
-                true to "OK: локальный прокси отвечает на 127.0.0.1:$port"
+                true to getString(R.string.probe_ok, port)
             }.getOrElse { e ->
                 val msg = e.message.orEmpty()
                 val friendly = when {
                     e is ConnectException || msg.contains("ECONNREFUSED", ignoreCase = true) ->
-                        "Порт 127.0.0.1:$port недоступен — проверьте, включён ли VPN и локальный HTTP-порт"
+                        getString(R.string.probe_refused, port)
                     e is SocketTimeoutException ->
-                        "Таймаут подключения к 127.0.0.1:$port — проверьте VPN-клиент"
+                        getString(R.string.probe_timeout, port)
                     else ->
-                        "Порт 127.0.0.1:$port недоступен (${msg.ifBlank { "проверьте VPN-клиент" }})"
+                        getString(
+                            R.string.probe_generic_detail,
+                            port,
+                            msg.ifBlank { getString(R.string.err_connection_failed) }
+                        )
                 }
                 false to friendly
             }

@@ -9,7 +9,6 @@ import androidx.wear.protolayout.ModifiersBuilders
 import androidx.wear.protolayout.ResourceBuilders
 import androidx.wear.protolayout.TimelineBuilders
 import androidx.wear.protolayout.material.ChipColors
-import androidx.wear.protolayout.material.Colors
 import androidx.wear.protolayout.material.CompactChip
 import androidx.wear.protolayout.material.Text
 import androidx.wear.protolayout.material.Typography
@@ -120,19 +119,19 @@ class ProxyTileService : TileService() {
     ): LayoutElementBuilders.LayoutElement {
         val statusColor = if (isRunning) COLOR_SUCCESS else COLOR_ERROR
         val statusText = if (isRunning) {
-            "Прокси: 127.0.0.1:${ProxyConfig.LOCAL_PORT}"
+            getString(R.string.tile_proxy_active, ProxyConfig.LOCAL_PORT)
         } else {
-            "Прокси остановлен"
+            getString(R.string.tile_proxy_stopped)
         }
         val phoneText = if (phoneName != null) {
-            "Телефон: $phoneName"
+            getString(R.string.tile_phone_connected, phoneName)
         } else {
-            "Телефон не подключён"
+            getString(R.string.tile_phone_disconnected)
         }
         val sysProxyLine = if (hasWritePerm) {
-            "Системный: $systemProxy"
+            getString(R.string.tile_sys_auto, systemProxy)
         } else {
-            "Системный: $systemProxy (ручн.)"
+            getString(R.string.tile_sys_manual, systemProxy)
         }
 
         val openAppAction = ActionBuilders.LaunchAction.Builder()
@@ -198,7 +197,7 @@ class ProxyTileService : TileService() {
 
         val primaryChip = CompactChip.Builder(
             this,
-            if (isRunning) "Выключить" else "Включить",
+            getString(if (isRunning) R.string.tile_btn_turn_off else R.string.tile_btn_turn_on),
             toggleClickable,
             deviceParams
         )
@@ -208,7 +207,7 @@ class ProxyTileService : TileService() {
         return PrimaryLayout.Builder(deviceParams)
             .setResponsiveContentInsetEnabled(true)
             .setPrimaryLabelTextContent(
-                Text.Builder(this, "WearBTProxy")
+                Text.Builder(this, getString(R.string.app_name))
                     .setColor(argb(COLOR_ACCENT_BLUE))
                     .setTypography(Typography.TYPOGRAPHY_TITLE3)
                     .build()

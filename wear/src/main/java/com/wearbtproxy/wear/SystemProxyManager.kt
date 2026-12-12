@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.wear.tiles.TileService
 import com.google.android.gms.tasks.Tasks
+import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.Wearable
 import java.util.concurrent.TimeUnit
@@ -24,15 +25,20 @@ object SystemProxyManager {
     }
 
     fun readSystemHttpProxy(context: Context): String {
+        val appContext = context.applicationContext
         return try {
             val raw = Settings.Global.getString(
-                context.applicationContext.contentResolver,
+                appContext.contentResolver,
                 Settings.Global.HTTP_PROXY
             )?.trim().orEmpty()
-            if (raw.isEmpty() || raw == DISABLED_PROXY) "выкл (:0)" else raw
+            if (raw.isEmpty() || raw == DISABLED_PROXY) {
+                appContext.getString(R.string.wear_val_off)
+            } else {
+                raw
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Unable to read HTTP_PROXY: ${e.message}")
-            "неизвестно"
+            appContext.getString(R.string.wear_val_unknown)
         }
     }
 
@@ -113,7 +119,7 @@ object SystemProxyManager {
             val info = Tasks.await(
                 Wearable.getCapabilityClient(appContext).getCapability(
                     ProxyConfig.PHONE_CAPABILITY,
-                    com.google.android.gms.wearable.CapabilityClient.FILTER_REACHABLE
+                    CapabilityClient.FILTER_REACHABLE
                 ),
                 3,
                 TimeUnit.SECONDS
@@ -133,6 +139,7 @@ object SystemProxyManager {
         }.getOrNull()
     }
 
+    @Synchronized
     fun syncForPeerAndServiceState(
         context: Context,
         isPeerConnected: Boolean? = null,

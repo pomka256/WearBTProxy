@@ -1,4 +1,75 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">WearBTProxy</string>
+    <string name="subtitle_header">Wear OS Bluetooth bridge without Wi-Fi or Hotspot</string>
+
+    <string name="status_disabled">Disabled</string>
+    <string name="status_no_watch">No connection to watch</string>
+    <string name="status_no_internet">No internet via phone</string>
+    <string name="status_traffic">Traffic (%1$d)</string>
+    <string name="status_connected_working">Connected &amp; working</string>
+
+    <string name="bridge_title">ChannelClient Bluetooth Bridge</string>
+    <string name="bridge_subtitle">Forwards watch traffic (127.0.0.1:8899) to your phone VPN HTTP port</string>
+    <string name="port_section_title">Phone VPN local HTTP port (127.0.0.1)</string>
+    <string name="custom_port_label">Custom port (1-65535)</string>
+    <string name="btn_save">Save</string>
+    <string name="btn_probe_port">Check availability 127.0.0.1:%1$d</string>
+
+    <string name="direct_fallback_title">Direct fallback if VPN port is unavailable</string>
+    <string name="direct_fallback_subtitle">If VPN is off or refuses connections, route watch traffic directly via phone internet</string>
+
+    <string name="watch_status_label">Watch: %1$s</string>
+    <string name="watch_not_found">not connected</string>
+    <string name="watch_refresh_desc">Refresh watch status</string>
+    <string name="watch_stats">Channels: %1$d | ↑ %2$s  ↓ %3$s</string>
+    <string name="watch_stats_with_fallback">Channels: %1$d | Direct: %2$d | ↑ %3$s  ↓ %4$s</string>
+    <string name="btn_e2e_test">Test connection via watch</string>
+    <string name="btn_e2e_testing">Testing via watch…</string>
+    <string name="last_error_prefix">Last error: %1$s</string>
+
+    <string name="battery_title">Background operation</string>
+    <string name="battery_desc_ok">Battery optimization exemption is active (0% idle drain)</string>
+    <string name="battery_desc_warn">Allow unrestricted background usage so Android does not drop channels when the screen is off</string>
+    <string name="btn_disable_battery_opt">Disable battery optimization</string>
+    <string name="battery_badge_ok">Battery restrictions disabled</string>
+
+    <string name="adb_title">Watch ADB Setup</string>
+    <string name="adb_subtitle">Enable auto-proxy switching via WRITE_SECURE_SETTINGS or set http_proxy manually</string>
+    <string name="adb_comment_basic"># 1. Basic setup (one-time):</string>
+    <string name="adb_comment_perm"># 2. Auto-toggle &amp; auto-reset permission:</string>
+    <string name="btn_copy_all">Copy all commands</string>
+    <string name="btn_copy_basic">Basic setup</string>
+    <string name="btn_copy_perm">Grant permission</string>
+    <string name="label_all_adb">All ADB commands</string>
+    <string name="label_basic_adb">Basic setup commands</string>
+    <string name="label_perm_adb">Permission grant command</string>
+
+    <string name="notif_channel_name">WearBTProxy Bridge</string>
+    <string name="notif_channel_desc">Active while forwarding Wear OS traffic to local VPN proxy</string>
+    <string name="notif_title">WearBTProxy active</string>
+    <string name="notif_text">Forwarding Wear OS -> 127.0.0.1:%1$d</string>
+
+    <string name="snack_bridge_on">Bluetooth bridge enabled</string>
+    <string name="snack_bridge_off">Bluetooth bridge disabled</string>
+    <string name="snack_fallback_on">Direct fallback enabled</string>
+    <string name="snack_fallback_off">Direct fallback disabled</string>
+    <string name="snack_port_saved">Saved port: 127.0.0.1:%1$d</string>
+    <string name="snack_copied">%1$s copied</string>
+
+    <string name="probe_ok">OK: local proxy responds on 127.0.0.1:%1$d</string>
+    <string name="probe_refused">Port 127.0.0.1:%1$d unavailable — check if your VPN and local HTTP port are enabled</string>
+    <string name="probe_timeout">Timeout connecting to 127.0.0.1:%1$d — check your VPN client</string>
+    <string name="probe_generic">Port 127.0.0.1:%1$d unavailable (%1$s)</string>
+    <string name="probe_generic_detail">Port 127.0.0.1:%1$d unavailable (%2$s)</string>
+
+    <string name="err_no_watch">Watch is not connected via Bluetooth</string>
+    <string name="err_e2e_timeout">Watch response timed out (ensure WearBTProxy is installed on the watch)</string>
+    <string name="err_e2e_send">Failed to send test to watch: %1$s</string>
+    <string name="err_e2e_empty">Empty response from watch</string>
+    <string name="err_e2e_generic">Connection failed via watch</string>
+    <string name="e2e_success_ms">Success • %1$d ms (%2$s)</string>
+    <string name="e2e_success_simple">Success (%1$s)</string>
+    <string name="err_port_generic">127.0.0.1:%1$d — %2$s</string>
+    <string name="err_connection_failed">connection failed</string>
 </resources>

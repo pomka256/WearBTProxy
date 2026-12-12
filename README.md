@@ -72,39 +72,40 @@
 ## Быстрая установка и настройка
 
 ### Шаг 1. Скачайте APK со страницы релизов
-Откройте [Releases](https://github.com/pomka256/WearBTProxy/releases/latest) и скачайте оба файла:
-- `WearBTProxy-Phone-v1.0.0.apk` — на **смартфон**;
-- `WearBTProxy-Watch-v1.0.0.apk` — на **часы Wear OS**.
+Откройте [Releases](https://github.com/pomka256/WearBTProxy/releases/latest) и скачайте оба файла (актуальной версии):
+- `WearBTProxy-Phone-v1.1.0.apk` — на **смартфон**;
+- `WearBTProxy-Watch-v1.1.0.apk` — на **часы Wear OS**.
 
-> Телефонное и часовое приложения подписаны одним ключом и имеют одинаковый `applicationId` (`com.wearbtproxy.app`) — это обязательное требование Google Play Services `ChannelClient` для обмена данными по Bluetooth.
+> Интерфейс автоматически переключается между **русским и английским** языками в зависимости от языка системы. Телефонное и часовое приложения подписаны одним ключом и имеют одинаковый `applicationId` (`com.wearbtproxy.app`) — это обязательное требование Google Play Services `ChannelClient`.
 
 ### Шаг 2. Установка на часы (через ADB или Wear Installer)
 Включите отладку на часах (**Настройки → О часах → ПО → 7 раз по номеру сборки**, затем **Для разработчиков → Отладка по ADB / Отладка по Wi-Fi**) и установите часовой APK:
 
 ```bash
 adb connect <WATCH_IP>:<PORT>
-adb install -r WearBTProxy-Watch-v1.0.0.apk
+adb install -r WearBTProxy-Watch-v1.1.0.apk
 ```
 
-### Шаг 3. Настройка на смартфоне
-1. Включите ваш VPN (например, v2rayNG, Happ, NekoBox или Clash).
-2. Откройте **WearBTProxy** на смартфоне.
-3. Убедитесь, что переключатель **Bluetooth-мост** включён.
-4. Выберите пресет порта вашего VPN-клиента (например, `10809`) и нажмите **Проверить порт** — должно появиться подтверждение доступности `127.0.0.1:<port>`.
-5. Нажмите **Отключить оптимизацию батареи**, чтобы Android не убивал сервис в фоне.
+### Шаг 3. Необходимые разрешения и настройка на смартфоне
+1. **Отключите оптимизацию батареи** прямо из карточки *«Работа в фоне»* на телефоне (и в WearBTProxy на часах) — это критично, чтобы Android и Doze Mode не усыпляли `ChannelClient` и сервис при погасшем экране.
+2. Включите ваш VPN (например, v2rayNG, Happ, NekoBox или Clash) и проверьте его локальный HTTP-порт (`10809`, `2080`, `7890`).
+3. Откройте **WearBTProxy** на смартфоне, включите **Bluetooth-мост**, выберите пресет порта и нажмите **Проверить доступность 127.0.0.1:\<port\>** (должно появиться `OK: локальный прокси отвечает`).
+4. После перезагрузки телефон и часы автоматически восстановят работу моста, если тумблер был включён.
 
 ### Шаг 4. Привязка системного прокси на часах (выполняется 1 раз)
 1. Откройте **WearBTProxy** на часах, нажмите **Запустить прокси** и **Без ограничений батареи** (при желании добавьте плитку **WearBTProxy** в карусель плиток на часах).
-2. Выполните с ПК по ADB (эти команды также можно скопировать прямо в приложении на телефоне):
+2. Выполните с ПК по ADB:
 
 ```bash
+# Отключить сторонний Private DNS (рекомендуется для стабильного прокси)
 adb shell settings put global private_dns_mode off
 adb shell settings delete global private_dns_specifier
-adb shell settings put global http_proxy 127.0.0.1:8899
 
-# Опционально: разрешить авто-включение прокси и авто-сброс (:0) при разрыве Bluetooth
+# Разрешить приложению автоматически включать 127.0.0.1:8899 и сбрасывать в :0 при разрыве Bluetooth
 adb shell pm grant com.wearbtproxy.app android.permission.WRITE_SECURE_SETTINGS
 ```
+
+*(Если вы не выдаёте `WRITE_SECURE_SETTINGS`, задайте прокси вручную: `adb shell settings put global http_proxy 127.0.0.1:8899`.)*
 
 3. На часах нажмите **Проверить мост** (или **Тест соединения через часы** на телефоне) — при успехе отобразится `Успешно • <ms> мс (HTTPS 204)`.
 4. На телефоне при желании можно включить **«Прямой выход, если порт VPN недоступен»**, чтобы часы не теряли сеть при выключенном VPN на телефоне.
@@ -208,33 +209,34 @@ The phone app comes with one-tap presets, custom port input (`1–65535`), and a
 
 ### 1. Download APKs
 Download both APKs from the [Latest Release](https://github.com/pomka256/WearBTProxy/releases/latest):
-- `WearBTProxy-Phone-v1.0.0.apk` → install on your **Android phone**;
-- `WearBTProxy-Watch-v1.0.0.apk` → install on your **Wear OS watch** via ADB:
+- `WearBTProxy-Phone-v1.1.0.apk` → install on your **Android phone**;
+- `WearBTProxy-Watch-v1.1.0.apk` → install on your **Wear OS watch** via ADB:
 
 ```bash
 adb connect <WATCH_IP>:<PORT>
-adb install -r WearBTProxy-Watch-v1.0.0.apk
+adb install -r WearBTProxy-Watch-v1.1.0.apk
 ```
 
-> Both APKs share the exact same `applicationId` (`com.wearbtproxy.app`) and signing certificate, which Wear OS Play Services requires for `ChannelClient`.
+> The UI automatically adapts to **English** (default) or **Russian** based on system locale. Both APKs share the exact same `applicationId` (`com.wearbtproxy.app`) and signing certificate, which Wear OS Play Services requires for `ChannelClient`.
 
-### 2. Configure Phone & Watch
-1. Start your VPN app on the phone (v2rayNG, Happ, NekoBox, Clash, etc.).
-2. Open **WearBTProxy** on the phone, pick your VPN port preset (e.g. `10809`), tap **Test port**, and grant battery optimization exemption.
-3. Open **WearBTProxy** on the watch, tap **Start proxy**, and grant battery optimization exemption (you can also add the **WearBTProxy** Wear OS Tile for one-tap control).
-4. Point the watch system HTTP proxy to `127.0.0.1:8899` via ADB (one-time setup):
+### 2. Permissions, Setup & Launch Order
+1. Start your VPN app on the phone (`v2rayNG`, `Happ`, `NekoBox`, `Clash`, etc.).
+2. Open **WearBTProxy** on the phone, pick your VPN port preset (e.g. `10809`), tap **Check availability 127.0.0.1:\<port\>**, and tap **Disable battery optimization** so Android Doze mode does not kill background forwarding.
+3. Open **WearBTProxy** on the watch, tap **Start proxy**, and grant **Unrestricted battery** (you can also add the **WearBTProxy** Wear OS Tile for one-tap control). Both devices auto-restore after reboot if enabled.
+4. Run once via ADB to disable custom Private DNS and enable automatic `http_proxy` switching:
 
 ```bash
 adb shell settings put global private_dns_mode off
 adb shell settings delete global private_dns_specifier
-adb shell settings put global http_proxy 127.0.0.1:8899
 
-# Optional: allow automatic http_proxy toggle & reset (:0) when Bluetooth disconnects
+# Recommended: allow automatic http_proxy (127.0.0.1:8899) & reset (:0) when Bluetooth disconnects
 adb shell pm grant com.wearbtproxy.app android.permission.WRITE_SECURE_SETTINGS
 ```
 
-5. Tap **Check bridge** on the watch (or **Тест соединения через часы** on the phone) — it should report `Успешно • <ms> мс (HTTPS 204)`.
-6. Optionally enable direct fallback on the phone so the watch stays online directly through the phone when the VPN port is off.
+*(Without `WRITE_SECURE_SETTINGS`, apply the manual proxy once: `adb shell settings put global http_proxy 127.0.0.1:8899`.)*
+
+5. Tap **Check bridge** on the watch (or **Test connection via watch** on the phone) — it should report `Success • <ms> ms (HTTPS 204)`.
+6. Optionally enable **Direct fallback** on the phone so the watch stays online directly through the phone when the VPN port is off.
 
 ### Disable Watch System Proxy
 ```bash

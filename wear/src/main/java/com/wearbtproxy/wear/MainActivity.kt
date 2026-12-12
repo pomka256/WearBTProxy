@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -159,7 +160,7 @@ class MainActivity : ComponentActivity() {
                     onTestBridge = {
                         if (!testingBridge) {
                             testingBridge = true
-                            ProxyState.setCheckMessage("Проверка через Bluetooth...", ok = null)
+                            ProxyState.setCheckMessage(getString(R.string.wear_testing_status), ok = null)
                             scope.launch(Dispatchers.IO) {
                                 WatchProxyTester.runTest(this@MainActivity)
                                 val node = SystemProxyManager.findConnectedPhoneNode(this@MainActivity)
@@ -217,6 +218,13 @@ private fun WearProxyScreen(
 ) {
     val listState = rememberScalingLazyListState()
 
+    val (healthText, healthColor) = when (snapshot.health) {
+        BridgeHealth.CONNECTED_WORKING -> stringResource(R.string.wear_health_working) to StatusSuccess
+        BridgeHealth.NO_PHONE_CONNECTION -> stringResource(R.string.wear_health_no_phone) to StatusError
+        BridgeHealth.NO_PHONE_INTERNET -> stringResource(R.string.wear_health_no_net) to StatusError
+        BridgeHealth.PROXY_STOPPED -> stringResource(R.string.wear_health_stopped) to TextSecondary
+    }
+
     Scaffold(
         timeText = { TimeText() },
         vignette = { Vignette(vignettePosition = VignettePosition.TopAndBottom) },
@@ -232,7 +240,7 @@ private fun WearProxyScreen(
         ) {
             item {
                 Text(
-                    text = "WearBTProxy",
+                    text = stringResource(R.string.app_name),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = AccentBlue,
@@ -240,7 +248,26 @@ private fun WearProxyScreen(
                 )
             }
 
-            // Status summary card
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(GraphiteSurface)
+                        .border(1.dp, healthColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = healthText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = healthColor,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
             item {
                 Column(
                     modifier = Modifier
@@ -252,22 +279,22 @@ private fun WearProxyScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     StatusLine(
-                        label = "Телефон",
-                        value = snapshot.connectedNodeName ?: "не подключён",
+                        label = stringResource(R.string.wear_label_phone),
+                        value = snapshot.connectedNodeName ?: stringResource(R.string.wear_val_not_connected),
                         valueColor = if (snapshot.isPhoneConnected) StatusSuccess else StatusError
                     )
                     StatusLine(
-                        label = "Сервер",
+                        label = stringResource(R.string.wear_label_server),
                         value = if (snapshot.isRunning) {
                             "${ProxyConfig.LOCAL_HOST}:${ProxyConfig.LOCAL_PORT}"
                         } else {
-                            "остановлен"
+                            stringResource(R.string.wear_val_stopped)
                         },
                         valueColor = if (snapshot.isRunning) StatusSuccess else StatusError
                     )
                     StatusLine(
-                        label = "http_proxy",
-                        value = snapshot.systemHttpProxy,
+                        label = stringResource(R.string.wear_label_http_proxy),
+                        value = snapshot.systemHttpProxy.ifBlank { stringResource(R.string.wear_val_off) },
                         valueColor = if (snapshot.systemHttpProxy == ProxyConfig.LOCAL_PROXY_VALUE) {
                             StatusSuccess
                         } else {
@@ -275,14 +302,15 @@ private fun WearProxyScreen(
                         }
                     )
                     StatusLine(
-                        label = "Авто-права",
-                        value = if (snapshot.hasWriteSecureSettings) "выданы" else "нет (ADB)",
+                        label = stringResource(R.string.wear_label_auto_perms),
+                        value = stringResource(
+                            if (snapshot.hasWriteSecureSettings) R.string.wear_val_granted else R.string.wear_val_not_granted_adb
+                        ),
                         valueColor = if (snapshot.hasWriteSecureSettings) StatusSuccess else TextSecondary
                     )
                 }
             }
 
-            // One-tap proxy toggle
             item {
                 val active = snapshot.isRunning
                 Chip(
@@ -301,7 +329,9 @@ private fun WearProxyScreen(
                     },
                     label = {
                         Text(
-                            text = if (active) "Остановить прокси" else "Запустить прокси",
+                            text = stringResource(
+                                if (active) R.string.wear_btn_stop_proxy else R.string.wear_btn_start_proxy
+                            ),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -310,11 +340,9 @@ private fun WearProxyScreen(
                     },
                     secondaryLabel = {
                         Text(
-                            text = if (snapshot.hasWriteSecureSettings) {
-                                "Управляет сервером и http_proxy"
-                            } else {
-                                "Только локальный порт 8899"
-                            },
+                            text = stringResource(
+                                if (snapshot.hasWriteSecureSettings) R.string.wear_sub_manages_both else R.string.wear_sub_port_only
+                            ),
                             fontSize = 10.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -323,7 +351,6 @@ private fun WearProxyScreen(
                 )
             }
 
-            // Auto-reset toggle
             item {
                 ToggleChip(
                     checked = snapshot.autoResetEnabled,
@@ -340,7 +367,7 @@ private fun WearProxyScreen(
                     ),
                     label = {
                         Text(
-                            text = "Авто-сброс без BT",
+                            text = stringResource(R.string.wear_toggle_auto_reset),
                             fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -348,11 +375,9 @@ private fun WearProxyScreen(
                     },
                     secondaryLabel = {
                         Text(
-                            text = if (snapshot.hasWriteSecureSettings) {
-                                "Сброс в :0 при разрыве связи"
-                            } else {
-                                "Нужно WRITE_SECURE_SETTINGS"
-                            },
+                            text = stringResource(
+                                if (snapshot.hasWriteSecureSettings) R.string.wear_sub_auto_reset_on else R.string.wear_sub_needs_perm
+                            ),
                             fontSize = 10.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -371,7 +396,6 @@ private fun WearProxyScreen(
                 )
             }
 
-            // Permission ADB hint if missing
             if (!snapshot.hasWriteSecureSettings) {
                 item {
                     Column(
@@ -384,7 +408,7 @@ private fun WearProxyScreen(
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Text(
-                            text = "Для авто-режима выполните по ADB:",
+                            text = stringResource(R.string.wear_adb_hint_title),
                             fontSize = 10.sp,
                             color = AccentBlue,
                             fontWeight = FontWeight.Medium
@@ -400,7 +424,6 @@ private fun WearProxyScreen(
                 }
             }
 
-            // Bridge E2E test button
             item {
                 Chip(
                     onClick = onTestBridge,
@@ -420,7 +443,9 @@ private fun WearProxyScreen(
                     },
                     label = {
                         Text(
-                            text = if (isTestingBridge) "Проверка..." else "Проверить мост",
+                            text = stringResource(
+                                if (isTestingBridge) R.string.wear_btn_testing else R.string.wear_btn_test
+                            ),
                             fontSize = 13.sp,
                             maxLines = 1
                         )
@@ -428,7 +453,6 @@ private fun WearProxyScreen(
                 )
             }
 
-            // Result / Error banner
             val bannerText = snapshot.lastCheckMessage ?: snapshot.lastError
             if (!bannerText.isNullOrBlank()) {
                 item {
@@ -457,7 +481,6 @@ private fun WearProxyScreen(
                 }
             }
 
-            // Traffic counters
             item {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -473,7 +496,13 @@ private fun WearProxyScreen(
                         modifier = Modifier.size(13.dp)
                     )
                     Text(
-                        text = "Актив: ${snapshot.activeConnections} | Всего: ${snapshot.totalConnections} • ↑${formatBytes(snapshot.bytesUp)} ↓${formatBytes(snapshot.bytesDown)}",
+                        text = stringResource(
+                            R.string.wear_stats_line,
+                            snapshot.activeConnections,
+                            snapshot.totalConnections,
+                            formatBytes(snapshot.bytesUp),
+                            formatBytes(snapshot.bytesDown)
+                        ),
                         fontSize = 10.sp,
                         color = TextSecondary,
                         textAlign = TextAlign.Center
@@ -481,7 +510,6 @@ private fun WearProxyScreen(
                 }
             }
 
-            // Battery exemption button
             if (!isIgnoringBattery) {
                 item {
                     Chip(
@@ -500,7 +528,7 @@ private fun WearProxyScreen(
                         },
                         label = {
                             Text(
-                                text = "Без ограничений батареи",
+                                text = stringResource(R.string.wear_btn_battery),
                                 fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
