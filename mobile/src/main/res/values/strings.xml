@@ -60,7 +60,6 @@
     <string name="probe_ok">OK: local proxy responds on 127.0.0.1:%1$d</string>
     <string name="probe_refused">Port 127.0.0.1:%1$d unavailable — check if your VPN and local HTTP port are enabled</string>
     <string name="probe_timeout">Timeout connecting to 127.0.0.1:%1$d — check your VPN client</string>
-    <string name="probe_generic">Port 127.0.0.1:%1$d unavailable (%1$s)</string>
     <string name="probe_generic_detail">Port 127.0.0.1:%1$d unavailable (%2$s)</string>
 
     <string name="err_no_watch">Watch is not connected via Bluetooth</string>

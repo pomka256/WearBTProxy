@@ -60,7 +60,6 @@
     <string name="probe_ok">OK: локальный прокси отвечает на 127.0.0.1:%1$d</string>
     <string name="probe_refused">Порт 127.0.0.1:%1$d недоступен — проверьте, включён ли VPN и локальный HTTP-порт</string>
     <string name="probe_timeout">Таймаут подключения к 127.0.0.1:%1$d — проверьте VPN-клиент</string>
-    <string name="probe_generic">Порт 127.0.0.1:%1$d недоступен</string>
     <string name="probe_generic_detail">Порт 127.0.0.1:%1$d недоступен (%2$s)</string>
 
     <string name="err_no_watch">Часы не подключены по Bluetooth</string>
