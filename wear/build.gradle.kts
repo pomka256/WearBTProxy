@@ -23,8 +23,8 @@ android {
         applicationId = "com.wearbtproxy.app"
         minSdk = 30
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
     }
 
     signingConfigs {
@@ -59,7 +59,7 @@ android {
             variant.outputs
                 .map { it as BaseVariantOutputImpl }
                 .forEach { output ->
-                    output.outputFileName = "WearBTProxy-Watch-v1.1.0.apk"
+                    output.outputFileName = "WearBTProxy-Watch-v1.2.0.apk"
                 }
         }
     }

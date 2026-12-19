@@ -194,8 +194,9 @@ fun WearBtProxyScreen(
                     Text(
                         text = stringResource(R.string.subtitle_header),
                         fontSize = 13.sp,
+                        lineHeight = 16.sp,
                         color = TextSecondary,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
