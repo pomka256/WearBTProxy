@@ -20,7 +20,7 @@
 
 | Телефон (Android) | Часы и плитка (Wear OS) |
 | :---: | :---: |
-| <img src="docs/screenshots/phone-ru.png" alt="Интерфейс WearBTProxy на Android" width="260"> | <img src="docs/screenshots/watch-tile-ru.png" alt="Интерфейс WearBTProxy и плитка на Wear OS" width="460"> |
+| <img src="docs/screenshots/phone-ru.png" alt="Интерфейс WearBTProxy на Android" width="270"> | <img src="docs/screenshots/watch-tile-ru.png" alt="Интерфейс WearBTProxy и плитка на Wear OS" width="320"> |
 
 ---
 
@@ -170,7 +170,7 @@ Designed specifically to make **Gemini / Google Assistant** and other network-de
 
 | Phone (Android) | Watch & Tile (Wear OS) |
 | :---: | :---: |
-| <img src="docs/screenshots/phone-en.png" alt="WearBTProxy Android UI" width="260"> | <img src="docs/screenshots/watch-tile-en.png" alt="WearBTProxy Wear OS app and tile" width="460"> |
+| <img src="docs/screenshots/phone-en.png" alt="WearBTProxy Android UI" width="270"> | <img src="docs/screenshots/watch-tile-en.png" alt="WearBTProxy Wear OS app and tile" width="320"> |
 
 ---
 
