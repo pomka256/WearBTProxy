@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -35,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -66,30 +68,33 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-private val GraphiteBg = Color(0xFF111113)
-private val GraphiteSurface = Color(0xFF19191D)
-private val GraphiteSurfaceHigh = Color(0xFF212127)
-private val GraphiteStroke = Color(0xFF2A2A30)
-private val TextPrimary = Color(0xFFF4F4F5)
-private val TextSecondary = Color(0xFFA1A1AA)
-private val AccentBlue = Color(0xFF38BDF8)
-private val StatusSuccess = Color(0xFF6EE7B7)
-private val StatusError = Color(0xFFFCA5A5)
+private val OledBlack = Color(0xFF000000)
+private val WearSurface = Color(0xFF14171C)
+private val WearSurfaceRaised = Color(0xFF1E2229)
+private val WearHairline = Color(0x18EEF0F5)
+private val TextPrimary = Color(0xFFECEEF2)
+private val TextSecondary = Color(0xFF9EA4B0)
+private val TextMuted = Color(0xFF7B8291)
+private val ActionPrimaryBg = Color(0xFFECEEF2)
+private val ActionPrimaryFg = Color(0xFF0E1013)
+private val AccentSignal = Color(0xFF52A5E0)
+private val StatusPositive = Color(0xFF4CC38A)
+private val StatusNegative = Color(0xFFE5484D)
 
-private val WearGraphiteColors = Colors(
-    primary = AccentBlue,
-    primaryVariant = AccentBlue,
-    secondary = StatusSuccess,
-    secondaryVariant = StatusSuccess,
-    background = GraphiteBg,
-    surface = GraphiteSurface,
-    error = StatusError,
-    onPrimary = GraphiteBg,
-    onSecondary = GraphiteBg,
+private val WearInstrumentColors = Colors(
+    primary = AccentSignal,
+    primaryVariant = AccentSignal,
+    secondary = ActionPrimaryBg,
+    secondaryVariant = ActionPrimaryBg,
+    background = OledBlack,
+    surface = WearSurface,
+    error = StatusNegative,
+    onPrimary = OledBlack,
+    onSecondary = ActionPrimaryFg,
     onBackground = TextPrimary,
     onSurface = TextPrimary,
     onSurfaceVariant = TextSecondary,
-    onError = GraphiteBg
+    onError = OledBlack
 )
 
 class MainActivity : ComponentActivity() {
@@ -103,7 +108,7 @@ class MainActivity : ComponentActivity() {
         SystemProxyManager.refreshState(this)
 
         setContent {
-            MaterialTheme(colors = WearGraphiteColors) {
+            MaterialTheme(colors = WearInstrumentColors) {
                 val snapshot by ProxyState.snapshot.collectAsState()
                 val scope = rememberCoroutineScope()
                 val lifecycleOwner = LocalLifecycleOwner.current
@@ -219,10 +224,10 @@ private fun WearProxyScreen(
     val listState = rememberScalingLazyListState()
 
     val (healthText, healthColor) = when (snapshot.health) {
-        BridgeHealth.CONNECTED_WORKING -> stringResource(R.string.wear_health_working) to StatusSuccess
-        BridgeHealth.NO_PHONE_CONNECTION -> stringResource(R.string.wear_health_no_phone) to StatusError
-        BridgeHealth.NO_PHONE_INTERNET -> stringResource(R.string.wear_health_no_net) to StatusError
-        BridgeHealth.PROXY_STOPPED -> stringResource(R.string.wear_health_stopped) to TextSecondary
+        BridgeHealth.CONNECTED_WORKING -> stringResource(R.string.wear_health_working) to StatusPositive
+        BridgeHealth.NO_PHONE_CONNECTION -> stringResource(R.string.wear_health_no_phone) to StatusNegative
+        BridgeHealth.NO_PHONE_INTERNET -> stringResource(R.string.wear_health_no_net) to StatusNegative
+        BridgeHealth.PROXY_STOPPED -> stringResource(R.string.wear_health_stopped) to TextMuted
     }
 
     Scaffold(
@@ -233,98 +238,62 @@ private fun WearProxyScreen(
         ScalingLazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(GraphiteBg),
+                .background(OledBlack),
             state = listState,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            item {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AccentBlue,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(GraphiteSurface)
-                        .border(1.dp, healthColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = healthText,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = healthColor,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-
+            // Wordmark + Signature live link indicator
             item {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(GraphiteSurface)
-                        .border(1.dp, GraphiteStroke, RoundedCornerShape(14.dp))
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(top = 4.dp)
                 ) {
-                    StatusLine(
-                        label = stringResource(R.string.wear_label_phone),
-                        value = snapshot.connectedNodeName ?: stringResource(R.string.wear_val_not_connected),
-                        valueColor = if (snapshot.isPhoneConnected) StatusSuccess else StatusError
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = TextSecondary,
+                        textAlign = TextAlign.Center
                     )
-                    StatusLine(
-                        label = stringResource(R.string.wear_label_server),
-                        value = if (snapshot.isRunning) {
-                            "${ProxyConfig.LOCAL_HOST}:${ProxyConfig.LOCAL_PORT}"
-                        } else {
-                            stringResource(R.string.wear_val_stopped)
-                        },
-                        valueColor = if (snapshot.isRunning) StatusSuccess else StatusError
-                    )
-                    StatusLine(
-                        label = stringResource(R.string.wear_label_http_proxy),
-                        value = snapshot.systemHttpProxy.ifBlank { stringResource(R.string.wear_val_off) },
-                        valueColor = if (snapshot.systemHttpProxy == ProxyConfig.LOCAL_PROXY_VALUE) {
-                            StatusSuccess
-                        } else {
-                            TextSecondary
-                        }
-                    )
-                    StatusLine(
-                        label = stringResource(R.string.wear_label_auto_perms),
-                        value = stringResource(
-                            if (snapshot.hasWriteSecureSettings) R.string.wear_val_granted else R.string.wear_val_not_granted_adb
-                        ),
-                        valueColor = if (snapshot.hasWriteSecureSettings) StatusSuccess else TextSecondary
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(healthColor)
+                        )
+                        Text(
+                            text = healthText,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (snapshot.health == BridgeHealth.PROXY_STOPPED) TextSecondary else TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 
+            // Primary action: high-contrast off-white when stopped, quiet dark stop button when active
             item {
                 val active = snapshot.isRunning
                 Chip(
                     onClick = onToggleProxy,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ChipDefaults.chipColors(
-                        backgroundColor = if (active) GraphiteSurfaceHigh else AccentBlue,
-                        contentColor = if (active) StatusError else GraphiteBg
+                        backgroundColor = if (active) WearSurfaceRaised else ActionPrimaryBg,
+                        contentColor = if (active) StatusNegative else ActionPrimaryFg
                     ),
                     icon = {
                         Icon(
                             painter = painterResource(R.drawable.ic_power),
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     },
                     label = {
@@ -333,7 +302,7 @@ private fun WearProxyScreen(
                                 if (active) R.string.wear_btn_stop_proxy else R.string.wear_btn_start_proxy
                             ),
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -343,7 +312,8 @@ private fun WearProxyScreen(
                             text = stringResource(
                                 if (snapshot.hasWriteSecureSettings) R.string.wear_sub_manages_both else R.string.wear_sub_port_only
                             ),
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
+                            color = if (active) TextSecondary else ActionPrimaryFg.copy(alpha = 0.7f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -351,6 +321,122 @@ private fun WearProxyScreen(
                 )
             }
 
+            // Compact route telemetry readout
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(WearSurface)
+                        .border(1.dp, WearHairline, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    StatusLine(
+                        label = stringResource(R.string.wear_label_phone),
+                        value = snapshot.connectedNodeName ?: stringResource(R.string.wear_val_not_connected),
+                        valueColor = if (snapshot.isPhoneConnected) TextPrimary else StatusNegative,
+                        isMono = false
+                    )
+                    StatusLine(
+                        label = stringResource(R.string.wear_label_server),
+                        value = if (snapshot.isRunning) {
+                            "${ProxyConfig.LOCAL_HOST}:${ProxyConfig.LOCAL_PORT}"
+                        } else {
+                            stringResource(R.string.wear_val_stopped)
+                        },
+                        valueColor = if (snapshot.isRunning) StatusPositive else TextMuted,
+                        isMono = snapshot.isRunning
+                    )
+                    StatusLine(
+                        label = stringResource(R.string.wear_label_http_proxy),
+                        value = snapshot.systemHttpProxy.ifBlank { stringResource(R.string.wear_val_off) },
+                        valueColor = if (snapshot.systemHttpProxy == ProxyConfig.LOCAL_PROXY_VALUE) {
+                            TextPrimary
+                        } else {
+                            TextMuted
+                        },
+                        isMono = true
+                    )
+                    StatusLine(
+                        label = stringResource(R.string.wear_label_auto_perms),
+                        value = stringResource(
+                            if (snapshot.hasWriteSecureSettings) R.string.wear_val_granted else R.string.wear_val_not_granted_adb
+                        ),
+                        valueColor = if (snapshot.hasWriteSecureSettings) StatusPositive else TextMuted,
+                        isMono = false
+                    )
+                }
+            }
+
+            // Quiet secondary check action
+            item {
+                Chip(
+                    onClick = onTestBridge,
+                    enabled = !isTestingBridge,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ChipDefaults.chipColors(
+                        backgroundColor = WearSurface,
+                        contentColor = TextPrimary
+                    ),
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_speed),
+                            contentDescription = null,
+                            tint = TextSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = stringResource(
+                                if (isTestingBridge) R.string.wear_btn_testing else R.string.wear_btn_test
+                            ),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                )
+            }
+
+            val bannerText = snapshot.lastCheckMessage ?: snapshot.lastError
+            if (!bannerText.isNullOrBlank()) {
+                item {
+                    val isOk = snapshot.lastCheckOk == true && snapshot.lastCheckMessage != null
+                    val dotColor = when {
+                        snapshot.lastCheckMessage != null && snapshot.lastCheckOk == null -> AccentSignal
+                        isOk -> StatusPositive
+                        else -> StatusNegative
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(WearSurface)
+                            .border(1.dp, dotColor.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(dotColor)
+                        )
+                        Text(
+                            text = bannerText,
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            color = if (isOk || snapshot.lastCheckOk == null) TextPrimary else StatusNegative,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            // Auto-reset toggle
             item {
                 ToggleChip(
                     checked = snapshot.autoResetEnabled,
@@ -358,10 +444,10 @@ private fun WearProxyScreen(
                     enabled = snapshot.hasWriteSecureSettings,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ToggleChipDefaults.toggleChipColors(
-                        checkedStartBackgroundColor = GraphiteSurface,
-                        checkedEndBackgroundColor = GraphiteSurface,
-                        uncheckedStartBackgroundColor = GraphiteSurface,
-                        uncheckedEndBackgroundColor = GraphiteSurface,
+                        checkedStartBackgroundColor = WearSurface,
+                        checkedEndBackgroundColor = WearSurface,
+                        uncheckedStartBackgroundColor = WearSurface,
+                        uncheckedEndBackgroundColor = WearSurface,
                         checkedContentColor = TextPrimary,
                         uncheckedContentColor = TextSecondary
                     ),
@@ -369,6 +455,7 @@ private fun WearProxyScreen(
                         Text(
                             text = stringResource(R.string.wear_toggle_auto_reset),
                             fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -378,7 +465,7 @@ private fun WearProxyScreen(
                             text = stringResource(
                                 if (snapshot.hasWriteSecureSettings) R.string.wear_sub_auto_reset_on else R.string.wear_sub_needs_perm
                             ),
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -388,8 +475,10 @@ private fun WearProxyScreen(
                             checked = snapshot.autoResetEnabled,
                             enabled = snapshot.hasWriteSecureSettings,
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = AccentBlue,
-                                checkedTrackColor = AccentBlue.copy(alpha = 0.4f)
+                                checkedThumbColor = ActionPrimaryBg,
+                                checkedTrackColor = AccentSignal,
+                                uncheckedThumbColor = TextSecondary,
+                                uncheckedTrackColor = WearSurfaceRaised
                             )
                         )
                     }
@@ -402,111 +491,25 @@ private fun WearProxyScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(GraphiteSurface)
-                            .border(1.dp, AccentBlue.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                            .padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                            .background(WearSurface)
+                            .border(1.dp, WearHairline, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.wear_adb_hint_title),
-                            fontSize = 10.sp,
-                            color = AccentBlue,
+                            fontSize = 11.sp,
+                            color = TextSecondary,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
                             text = "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS",
-                            fontSize = 9.sp,
-                            lineHeight = 12.sp,
+                            fontSize = 10.sp,
+                            lineHeight = 13.sp,
                             fontFamily = FontFamily.Monospace,
-                            color = TextSecondary
+                            color = TextMuted
                         )
                     }
-                }
-            }
-
-            item {
-                Chip(
-                    onClick = onTestBridge,
-                    enabled = !isTestingBridge,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ChipDefaults.chipColors(
-                        backgroundColor = GraphiteSurfaceHigh,
-                        contentColor = TextPrimary
-                    ),
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_speed),
-                            contentDescription = null,
-                            tint = AccentBlue,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = stringResource(
-                                if (isTestingBridge) R.string.wear_btn_testing else R.string.wear_btn_test
-                            ),
-                            fontSize = 13.sp,
-                            maxLines = 1
-                        )
-                    }
-                )
-            }
-
-            val bannerText = snapshot.lastCheckMessage ?: snapshot.lastError
-            if (!bannerText.isNullOrBlank()) {
-                item {
-                    val isOk = snapshot.lastCheckOk == true && snapshot.lastCheckMessage != null
-                    val bannerColor = when {
-                        snapshot.lastCheckMessage != null && snapshot.lastCheckOk == null -> AccentBlue
-                        isOk -> StatusSuccess
-                        else -> StatusError
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(GraphiteSurface)
-                            .border(1.dp, bannerColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                            .padding(8.dp)
-                    ) {
-                        Text(
-                            text = bannerText,
-                            fontSize = 11.sp,
-                            color = bannerColor,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
-
-            item {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(top = 2.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(
-                            if (snapshot.isPhoneConnected) R.drawable.ic_bt_on else R.drawable.ic_bt_off
-                        ),
-                        contentDescription = null,
-                        tint = AccentBlue,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.wear_stats_line,
-                            snapshot.activeConnections,
-                            snapshot.totalConnections,
-                            formatBytes(snapshot.bytesUp),
-                            formatBytes(snapshot.bytesDown)
-                        ),
-                        fontSize = 10.sp,
-                        color = TextSecondary,
-                        textAlign = TextAlign.Center
-                    )
                 }
             }
 
@@ -516,20 +519,21 @@ private fun WearProxyScreen(
                         onClick = onRequestBatteryExemption,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ChipDefaults.chipColors(
-                            backgroundColor = GraphiteSurface,
-                            contentColor = AccentBlue
+                            backgroundColor = WearSurface,
+                            contentColor = TextPrimary
                         ),
                         icon = {
                             Icon(
                                 painter = painterResource(R.drawable.ic_battery),
                                 contentDescription = null,
+                                tint = TextSecondary,
                                 modifier = Modifier.size(16.dp)
                             )
                         },
                         label = {
                             Text(
                                 text = stringResource(R.string.wear_btn_battery),
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -538,7 +542,26 @@ private fun WearProxyScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(6.dp)) }
+            // Quiet tabular traffic meta at the bottom
+            item {
+                Text(
+                    text = stringResource(
+                        R.string.wear_stats_line,
+                        snapshot.activeConnections,
+                        snapshot.totalConnections,
+                        formatBytes(snapshot.bytesUp),
+                        formatBytes(snapshot.bytesDown)
+                    ),
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    color = TextMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+                )
+            }
+
+            item { Spacer(modifier = Modifier.height(4.dp)) }
         }
     }
 }
@@ -547,7 +570,8 @@ private fun WearProxyScreen(
 private fun StatusLine(
     label: String,
     value: String,
-    valueColor: Color
+    valueColor: Color,
+    isMono: Boolean
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -557,11 +581,14 @@ private fun StatusLine(
         Text(
             text = label,
             fontSize = 11.sp,
-            color = TextSecondary
+            color = TextMuted,
+            modifier = Modifier.padding(end = 8.dp)
         )
         Text(
             text = value,
             fontSize = 11.sp,
+            fontFamily = if (isMono) FontFamily.Monospace else FontFamily.Default,
+            style = TextStyle(fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.Medium,
             color = valueColor,
             maxLines = 1,
@@ -573,7 +600,7 @@ private fun StatusLine(
 private fun formatBytes(bytes: Long): String {
     return when {
         bytes < 1024L -> "${bytes}B"
-        bytes < 1024L * 1024L -> String.format(Locale.US, "%.1fKB", bytes / 1024.0)
-        else -> String.format(Locale.US, "%.2fMB", bytes / (1024.0 * 1024.0))
+        bytes < 1024L * 1024L -> String.format(Locale.US, "%.1fK", bytes / 1024.0)
+        else -> String.format(Locale.US, "%.1fM", bytes / (1024.0 * 1024.0))
     }
 }

@@ -24,6 +24,10 @@
     <string name="watch_refresh_desc">Refresh watch status</string>
     <string name="watch_stats">Channels: %1$d | ↑ %2$s  ↓ %3$s</string>
     <string name="watch_stats_with_fallback">Channels: %1$d | Direct: %2$d | ↑ %3$s  ↓ %4$s</string>
+    <string name="metric_channels">Channels</string>
+    <string name="metric_upload">Up</string>
+    <string name="metric_download">Down</string>
+    <string name="btn_disable_battery_short">Allow</string>
     <string name="btn_e2e_test">Test connection via watch</string>
     <string name="btn_e2e_testing">Testing via watch…</string>
     <string name="last_error_prefix">Last error: %1$s</string>
@@ -36,8 +40,8 @@
 
     <string name="adb_title">Watch ADB Setup</string>
     <string name="adb_subtitle">Enable auto-proxy switching via WRITE_SECURE_SETTINGS or set http_proxy manually</string>
-    <string name="adb_comment_basic"># 1. Basic setup (one-time):</string>
-    <string name="adb_comment_perm"># 2. Auto-toggle &amp; auto-reset permission:</string>
+    <string name="adb_comment_basic"># 1. Basic setup (one-time)</string>
+    <string name="adb_comment_perm"># 2. Auto-toggle &amp; auto-reset permission</string>
     <string name="btn_copy_all">Copy all commands</string>
     <string name="btn_copy_basic">Basic setup</string>
     <string name="btn_copy_perm">Grant permission</string>
@@ -58,8 +62,8 @@
     <string name="snack_copied">%1$s copied</string>
 
     <string name="probe_ok">OK: local proxy responds on 127.0.0.1:%1$d</string>
-    <string name="probe_refused">Port 127.0.0.1:%1$d unavailable — check if your VPN and local HTTP port are enabled</string>
-    <string name="probe_timeout">Timeout connecting to 127.0.0.1:%1$d — check your VPN client</string>
+    <string name="probe_refused">Port 127.0.0.1:%1$d unavailable - check if your VPN and local HTTP port are enabled</string>
+    <string name="probe_timeout">Timeout connecting to 127.0.0.1:%1$d - check your VPN client</string>
     <string name="probe_generic_detail">Port 127.0.0.1:%1$d unavailable (%2$s)</string>
 
     <string name="err_no_watch">Watch is not connected via Bluetooth</string>
@@ -69,6 +73,6 @@
     <string name="err_e2e_generic">Connection failed via watch</string>
     <string name="e2e_success_ms">Success • %1$d ms (%2$s)</string>
     <string name="e2e_success_simple">Success (%1$s)</string>
-    <string name="err_port_generic">127.0.0.1:%1$d — %2$s</string>
+    <string name="err_port_generic">127.0.0.1:%1$d - %2$s</string>
     <string name="err_connection_failed">connection failed</string>
 </resources>

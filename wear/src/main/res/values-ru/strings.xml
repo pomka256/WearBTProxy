@@ -35,7 +35,7 @@
     <string name="wear_toggle_auto_reset">Авто-сброс без BT</string>
     <string name="wear_sub_auto_reset_on">Сброс в :0 при разрыве связи</string>
     <string name="wear_sub_needs_perm">Нужно WRITE_SECURE_SETTINGS</string>
-    <string name="wear_adb_hint_title">Для авто-режима выполните по ADB:</string>
+    <string name="wear_adb_hint_title">Для авто-режима выполните по ADB</string>
 
     <string name="wear_btn_test">Проверить мост</string>
     <string name="wear_btn_testing">Проверка…</string>
@@ -47,8 +47,8 @@
     <string name="wear_test_ok">Успешно • %1$d мс (HTTPS %2$d)</string>
     <string name="wear_test_http_err">Ошибка HTTP %1$d • %2$d мс</string>
     <string name="wear_err_502">Нет выхода в сеть через телефон (выключен VPN, HTTP 502)</string>
-    <string name="wear_err_timeout">Таймаут ответа — проверьте VPN и связь с телефоном</string>
-    <string name="wear_err_closed">Нет выхода в сеть через телефон — проверьте VPN и локальный HTTP-порт</string>
+    <string name="wear_err_timeout">Таймаут ответа - проверьте VPN и связь с телефоном</string>
+    <string name="wear_err_closed">Нет выхода в сеть через телефон - проверьте VPN и локальный HTTP-порт</string>
     <string name="wear_err_generic">Ошибка моста: %1$s</string>
     <string name="wear_err_no_phone">Нет связи с телефоном</string>
     <string name="wear_err_port">Ошибка порта %1$d: %2$s</string>

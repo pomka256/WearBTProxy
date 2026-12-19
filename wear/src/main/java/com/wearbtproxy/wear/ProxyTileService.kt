@@ -117,7 +117,7 @@ class ProxyTileService : TileService() {
         hasWritePerm: Boolean,
         systemProxy: String
     ): LayoutElementBuilders.LayoutElement {
-        val statusColor = if (isRunning) COLOR_SUCCESS else COLOR_ERROR
+        val statusColor = if (isRunning) COLOR_POSITIVE else COLOR_TEXT_SECONDARY
         val statusText = if (isRunning) {
             getString(R.string.tile_proxy_active, ProxyConfig.LOCAL_PORT)
         } else {
@@ -185,12 +185,12 @@ class ProxyTileService : TileService() {
 
         val toggleChipColors = if (isRunning) {
             ChipColors(
-                argb(COLOR_SURFACE_HIGH),
-                argb(COLOR_ERROR)
+                argb(COLOR_SURFACE_RAISED),
+                argb(COLOR_NEGATIVE)
             )
         } else {
             ChipColors(
-                argb(COLOR_ACCENT_BLUE),
+                argb(COLOR_TEXT_PRIMARY),
                 argb(COLOR_BG)
             )
         }
@@ -208,8 +208,8 @@ class ProxyTileService : TileService() {
             .setResponsiveContentInsetEnabled(true)
             .setPrimaryLabelTextContent(
                 Text.Builder(this, getString(R.string.app_name))
-                    .setColor(argb(COLOR_ACCENT_BLUE))
-                    .setTypography(Typography.TYPOGRAPHY_TITLE3)
+                    .setColor(argb(COLOR_TEXT_SECONDARY))
+                    .setTypography(Typography.TYPOGRAPHY_CAPTION1)
                     .build()
             )
             .setContent(contentColumn)
@@ -222,12 +222,11 @@ class ProxyTileService : TileService() {
         private const val CLICK_ID_TOGGLE = "toggle_proxy"
         private const val CLICK_ID_OPEN = "open_app"
 
-        private const val COLOR_BG = 0xFF111113.toInt()
-        private const val COLOR_SURFACE_HIGH = 0xFF212127.toInt()
-        private const val COLOR_TEXT_PRIMARY = 0xFFF4F4F5.toInt()
-        private const val COLOR_TEXT_SECONDARY = 0xFFA1A1AA.toInt()
-        private const val COLOR_ACCENT_BLUE = 0xFF38BDF8.toInt()
-        private const val COLOR_SUCCESS = 0xFF6EE7B7.toInt()
-        private const val COLOR_ERROR = 0xFFFCA5A5.toInt()
+        private const val COLOR_BG = 0xFF000000.toInt()
+        private const val COLOR_SURFACE_RAISED = 0xFF1E2229.toInt()
+        private const val COLOR_TEXT_PRIMARY = 0xFFECEEF2.toInt()
+        private const val COLOR_TEXT_SECONDARY = 0xFF9EA4B0.toInt()
+        private const val COLOR_POSITIVE = 0xFF4CC38A.toInt()
+        private const val COLOR_NEGATIVE = 0xFFE5484D.toInt()
     }
 }

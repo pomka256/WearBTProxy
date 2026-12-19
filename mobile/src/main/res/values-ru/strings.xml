@@ -24,6 +24,10 @@
     <string name="watch_refresh_desc">Обновить статус часов</string>
     <string name="watch_stats">Каналов: %1$d | ↑ %2$s  ↓ %3$s</string>
     <string name="watch_stats_with_fallback">Каналов: %1$d | Прямых: %2$d | ↑ %3$s  ↓ %4$s</string>
+    <string name="metric_channels">Каналы</string>
+    <string name="metric_upload">Отправлено</string>
+    <string name="metric_download">Получено</string>
+    <string name="btn_disable_battery_short">Открыть</string>
     <string name="btn_e2e_test">Тест соединения через часы</string>
     <string name="btn_e2e_testing">Проверка через часы…</string>
     <string name="last_error_prefix">Последняя ошибка: %1$s</string>
@@ -36,8 +40,8 @@
 
     <string name="adb_title">Настройка часов через ADB</string>
     <string name="adb_subtitle">Включите авто-управление прокси через WRITE_SECURE_SETTINGS или задайте http_proxy вручную</string>
-    <string name="adb_comment_basic"># 1. Базовая настройка (1 раз):</string>
-    <string name="adb_comment_perm"># 2. Право авто-переключения и авто-сброса:</string>
+    <string name="adb_comment_basic"># 1. Базовая настройка (1 раз)</string>
+    <string name="adb_comment_perm"># 2. Право авто-переключения и авто-сброса</string>
     <string name="btn_copy_all">Копировать все команды</string>
     <string name="btn_copy_basic">Базовая настройка</string>
     <string name="btn_copy_perm">Выдача прав</string>
@@ -58,8 +62,8 @@
     <string name="snack_copied">%1$s скопированы</string>
 
     <string name="probe_ok">OK: локальный прокси отвечает на 127.0.0.1:%1$d</string>
-    <string name="probe_refused">Порт 127.0.0.1:%1$d недоступен — проверьте, включён ли VPN и локальный HTTP-порт</string>
-    <string name="probe_timeout">Таймаут подключения к 127.0.0.1:%1$d — проверьте VPN-клиент</string>
+    <string name="probe_refused">Порт 127.0.0.1:%1$d недоступен - проверьте, включён ли VPN и локальный HTTP-порт</string>
+    <string name="probe_timeout">Таймаут подключения к 127.0.0.1:%1$d - проверьте VPN-клиент</string>
     <string name="probe_generic_detail">Порт 127.0.0.1:%1$d недоступен (%2$s)</string>
 
     <string name="err_no_watch">Часы не подключены по Bluetooth</string>
@@ -69,6 +73,6 @@
     <string name="err_e2e_generic">Ошибка соединения через часы</string>
     <string name="e2e_success_ms">Успешно • %1$d мс (%2$s)</string>
     <string name="e2e_success_simple">Успешно (%1$s)</string>
-    <string name="err_port_generic">127.0.0.1:%1$d — %2$s</string>
+    <string name="err_port_generic">127.0.0.1:%1$d - %2$s</string>
     <string name="err_connection_failed">ошибка подключения</string>
 </resources>

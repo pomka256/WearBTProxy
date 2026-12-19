@@ -5,31 +5,41 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-val GraphiteBg = Color(0xFF111113)
-val GraphiteSurface = Color(0xFF19191D)
-val GraphiteSurfaceHigh = Color(0xFF212127)
-val GraphiteInset = Color(0xFF141417)
-val GraphiteStroke = Color(0xFF2A2A30)
-val TextPrimary = Color(0xFFF4F4F5)
-val TextSecondary = Color(0xFFA1A1AA)
-val AccentBlue = Color(0xFF38BDF8)
-val StatusSuccess = Color(0xFF6EE7B7)
-val StatusError = Color(0xFFFCA5A5)
+// Graphite/ink neutral ramp with hairline depth and one restrained instrument accent
+val ConsoleBg = Color(0xFF0E1013)
+val ConsoleSurface = Color(0xFF15181D)
+val ConsoleSurfaceRaised = Color(0xFF1E2229)
+val ConsoleInset = Color(0xFF101318)
+val ConsoleHairline = Color(0x14EEF0F5) // primary text at ~8% opacity
+
+val TextPrimary = Color(0xFFECEEF2)
+val TextSecondary = Color(0xFF9EA4B0)
+val TextMuted = Color(0xFF7B8291)
+
+val ActionPrimaryBg = Color(0xFFECEEF2)
+val ActionPrimaryFg = Color(0xFF0E1013)
+
+val AccentSignal = Color(0xFF52A5E0)
+val StatusPositive = Color(0xFF4CC38A)
+val StatusNegative = Color(0xFFE5484D)
+val StatusCaution = Color(0xFFE0A458)
 
 private val WearBtProxyColorScheme = darkColorScheme(
-    primary = AccentBlue,
-    onPrimary = GraphiteBg,
-    primaryContainer = AccentBlue.copy(alpha = 0.16f),
+    primary = AccentSignal,
+    onPrimary = ConsoleBg,
+    primaryContainer = AccentSignal.copy(alpha = 0.14f),
     onPrimaryContainer = TextPrimary,
-    secondary = AccentBlue,
-    onSecondary = GraphiteBg,
-    background = GraphiteBg,
+    secondary = ActionPrimaryBg,
+    onSecondary = ActionPrimaryFg,
+    background = ConsoleBg,
     onBackground = TextPrimary,
-    surface = GraphiteSurface,
+    surface = ConsoleSurface,
     onSurface = TextPrimary,
-    surfaceVariant = GraphiteSurfaceHigh,
+    surfaceVariant = ConsoleSurfaceRaised,
     onSurfaceVariant = TextSecondary,
-    outline = GraphiteStroke
+    outline = ConsoleHairline,
+    error = StatusNegative,
+    onError = ConsoleBg
 )
 
 @Composable
