@@ -261,14 +261,29 @@ object PhoneProxyCoordinator {
                 null
             }
             is HttpProxyParser.ParsedProxyRequest.Connect -> {
-                val direct = DirectAddressConnector.connect(
-                    host = parsed.host,
-                    port = parsed.port,
-                    connectTimeoutMs = DIRECT_CONNECT_TIMEOUT_MS,
-                    soTimeoutMs = UPSTREAM_SO_TIMEOUT_MS
-                )
+                val direct = try {
+                    DirectAddressConnector.connect(
+                        host = parsed.host,
+                        port = parsed.port,
+                        connectTimeoutMs = DIRECT_CONNECT_TIMEOUT_MS,
+                        soTimeoutMs = UPSTREAM_SO_TIMEOUT_MS
+                    )
+                } catch (e: IOException) {
+                    PhoneProxyState.recordFallbackAttempt(
+                        host = "${parsed.host}:${parsed.port}",
+                        resolvedIp = "-",
+                        ok = false,
+                        error = e.message?.take(64) ?: e.javaClass.simpleName
+                    )
+                    throw e
+                }
                 activeSockets[channel] = direct
                 PhoneProxyState.onDirectFallbackUsed()
+                PhoneProxyState.recordFallbackAttempt(
+                    host = "${parsed.host}:${parsed.port}",
+                    resolvedIp = direct.inetAddress?.hostAddress ?: "?",
+                    ok = true
+                )
 
                 channelOut.write("HTTP/1.1 200 Connection Established\r\n\r\n".toByteArray(Charsets.US_ASCII))
                 channelOut.flush()
@@ -287,14 +302,29 @@ object PhoneProxyCoordinator {
                 direct
             }
             is HttpProxyParser.ParsedProxyRequest.PlainHttp -> {
-                val direct = DirectAddressConnector.connect(
-                    host = parsed.host,
-                    port = parsed.port,
-                    connectTimeoutMs = DIRECT_CONNECT_TIMEOUT_MS,
-                    soTimeoutMs = UPSTREAM_SO_TIMEOUT_MS
-                )
+                val direct = try {
+                    DirectAddressConnector.connect(
+                        host = parsed.host,
+                        port = parsed.port,
+                        connectTimeoutMs = DIRECT_CONNECT_TIMEOUT_MS,
+                        soTimeoutMs = UPSTREAM_SO_TIMEOUT_MS
+                    )
+                } catch (e: IOException) {
+                    PhoneProxyState.recordFallbackAttempt(
+                        host = "${parsed.host}:${parsed.port}",
+                        resolvedIp = "-",
+                        ok = false,
+                        error = e.message?.take(64) ?: e.javaClass.simpleName
+                    )
+                    throw e
+                }
                 activeSockets[channel] = direct
                 PhoneProxyState.onDirectFallbackUsed()
+                PhoneProxyState.recordFallbackAttempt(
+                    host = "${parsed.host}:${parsed.port}",
+                    resolvedIp = direct.inetAddress?.hostAddress ?: "?",
+                    ok = true
+                )
 
                 val directOut = direct.getOutputStream()
                 directOut.write(parsed.rawHeaderBytes)

@@ -33,6 +33,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.NetworkCheck
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Speed
@@ -72,7 +74,9 @@ import androidx.compose.ui.unit.sp
 import com.wearbtproxy.app.R
 import com.wearbtproxy.app.data.ProxyConfig
 import com.wearbtproxy.app.data.ProxyPreferences
+import com.wearbtproxy.app.proxy.FallbackLogEntry
 import com.wearbtproxy.app.proxy.PhoneProxySnapshot
+import com.wearbtproxy.app.proxy.PhoneProxyState
 import com.wearbtproxy.app.ui.theme.AccentSignal
 import com.wearbtproxy.app.ui.theme.ActionPrimaryBg
 import com.wearbtproxy.app.ui.theme.ActionPrimaryFg
@@ -546,6 +550,13 @@ fun WearBtProxyScreen(
                                 colors = switchColors()
                             )
                         }
+
+                        if (config.directFallbackEnabled || proxySnapshot.fallbackLogs.isNotEmpty()) {
+                            FallbackDomainLogBlock(
+                                logs = proxySnapshot.fallbackLogs,
+                                onClear = { PhoneProxyState.clearFallbackLogs() }
+                            )
+                        }
                     }
                 }
             }
@@ -894,6 +905,122 @@ private fun SectionLabel(text: String) {
         color = TextSecondary,
         modifier = Modifier.padding(horizontal = 4.dp)
     )
+}
+
+@Composable
+private fun FallbackDomainLogBlock(
+    logs: List<FallbackLogEntry>,
+    onClear: () -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(InsetShape)
+            .background(ConsoleInset)
+            .border(1.dp, ConsoleHairline, InsetShape)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = stringResource(R.string.fallback_log_title, logs.size),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = TextSecondary,
+                style = TextStyle(fontFeatureSettings = "tnum")
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (expanded && logs.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.fallback_log_clear),
+                        fontSize = 11.sp,
+                        color = TextMuted,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .clickable(onClick = onClear)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = null,
+                    tint = TextMuted,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+
+        if (expanded) {
+            HorizontalDivider(color = ConsoleHairline)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (logs.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.fallback_log_empty),
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        color = TextMuted
+                    )
+                } else {
+                    logs.forEach { entry ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 5.dp)
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(if (entry.ok) StatusPositive else StatusNegative)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${entry.timestamp}  ${entry.host}",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 11.sp,
+                                    lineHeight = 14.sp,
+                                    color = TextPrimary,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (entry.ok) {
+                                        "-> ${entry.resolvedIp}"
+                                    } else {
+                                        "ERR: ${entry.error.orEmpty()}"
+                                    },
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                    lineHeight = 14.sp,
+                                    color = if (entry.ok) TextMuted else StatusNegative,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

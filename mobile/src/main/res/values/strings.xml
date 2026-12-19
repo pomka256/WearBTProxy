@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">WearBTProxy</string>
-    <string name="subtitle_header">Wear OS Bluetooth bridge without Wi-Fi or Hotspot</string>
+    <string name="subtitle_header">Wear OS bridge without Wi-Fi or Hotspot</string>
 
     <string name="status_disabled">Disabled</string>
     <string name="status_no_watch">No connection to watch</string>
@@ -28,6 +28,9 @@
     <string name="metric_upload">Up</string>
     <string name="metric_download">Down</string>
     <string name="btn_disable_battery_short">Allow</string>
+    <string name="fallback_log_title">Direct domain log (%1$d)</string>
+    <string name="fallback_log_empty">No direct requests yet. Open Gemini on the watch and check here.</string>
+    <string name="fallback_log_clear">Clear</string>
     <string name="btn_e2e_test">Test connection via watch</string>
     <string name="btn_e2e_testing">Testing via watch…</string>
     <string name="last_error_prefix">Last error: %1$s</string>

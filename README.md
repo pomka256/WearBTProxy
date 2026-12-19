@@ -83,8 +83,8 @@
 
 ### Шаг 1. Скачайте APK со страницы релизов
 Откройте [Releases](https://github.com/pomka256/WearBTProxy/releases/latest) и скачайте оба файла (актуальной версии):
-- `WearBTProxy-Phone-v1.2.0.apk` — на **смартфон**;
-- `WearBTProxy-Watch-v1.2.0.apk` — на **часы Wear OS**.
+- `WearBTProxy-Phone-v1.2.1.apk` — на **смартфон**;
+- `WearBTProxy-Watch-v1.2.1.apk` — на **часы Wear OS**.
 
 > Интерфейс автоматически переключается между **русским и английским** языками в зависимости от языка системы. Телефонное и часовое приложения подписаны одним ключом и имеют одинаковый `applicationId` (`com.wearbtproxy.app`) — это обязательное требование Google Play Services `ChannelClient`.
 
@@ -93,7 +93,7 @@
 
 ```bash
 adb connect <WATCH_IP>:<PORT>
-adb install -r WearBTProxy-Watch-v1.2.0.apk
+adb install -r WearBTProxy-Watch-v1.2.1.apk
 ```
 
 ### Шаг 3. Необходимые разрешения и настройка на смартфоне
@@ -229,12 +229,12 @@ The phone app comes with one-tap presets, custom port input (`1–65535`), and a
 
 ### 1. Download APKs
 Download both APKs from the [Latest Release](https://github.com/pomka256/WearBTProxy/releases/latest):
-- `WearBTProxy-Phone-v1.2.0.apk` → install on your **Android phone**;
-- `WearBTProxy-Watch-v1.2.0.apk` → install on your **Wear OS watch** via ADB:
+- `WearBTProxy-Phone-v1.2.1.apk` → install on your **Android phone**;
+- `WearBTProxy-Watch-v1.2.1.apk` → install on your **Wear OS watch** via ADB:
 
 ```bash
 adb connect <WATCH_IP>:<PORT>
-adb install -r WearBTProxy-Watch-v1.2.0.apk
+adb install -r WearBTProxy-Watch-v1.2.1.apk
 ```
 
 > The UI automatically adapts to **English** (default) or **Russian** based on system locale. Both APKs share the exact same `applicationId` (`com.wearbtproxy.app`) and signing certificate, which Wear OS Play Services requires for `ChannelClient`.

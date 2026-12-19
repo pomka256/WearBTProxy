@@ -4,8 +4,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+
+data class FallbackLogEntry(
+    val timestamp: String,
+    val host: String,
+    val resolvedIp: String,
+    val ok: Boolean,
+    val error: String? = null
+)
 
 data class PhoneProxySnapshot(
     val activeConnections: Int = 0,
@@ -17,10 +28,13 @@ data class PhoneProxySnapshot(
     val connectedWatchName: String? = null,
     val lastError: String? = null,
     val e2eTestInProgress: Boolean = false,
-    val e2eTestResult: Pair<Boolean, String>? = null
+    val e2eTestResult: Pair<Boolean, String>? = null,
+    val fallbackLogs: List<FallbackLogEntry> = emptyList()
 )
 
 object PhoneProxyState {
+    const val MAX_FALLBACK_LOGS = 12
+
     private val _snapshot = MutableStateFlow(PhoneProxySnapshot())
     val snapshot: StateFlow<PhoneProxySnapshot> = _snapshot.asStateFlow()
 
@@ -29,6 +43,9 @@ object PhoneProxyState {
     private val fallbackCounter = AtomicLong(0)
     private val upCounter = AtomicLong(0)
     private val downCounter = AtomicLong(0)
+    private val timeFormatter = ThreadLocal.withInitial {
+        SimpleDateFormat("HH:mm:ss", Locale.US)
+    }
 
     fun onConnectionOpened(): Int {
         val active = activeCounter.incrementAndGet()
@@ -46,6 +63,35 @@ object PhoneProxyState {
     fun onDirectFallbackUsed() {
         val totalFallback = fallbackCounter.incrementAndGet()
         _snapshot.update { it.copy(fallbackConnections = totalFallback, lastError = null) }
+    }
+
+    fun recordFallbackAttempt(
+        host: String,
+        resolvedIp: String,
+        ok: Boolean,
+        error: String? = null
+    ) {
+        val ts = timeFormatter.get()?.format(Date()).orEmpty()
+        val entry = FallbackLogEntry(
+            timestamp = ts,
+            host = host,
+            resolvedIp = resolvedIp,
+            ok = ok,
+            error = error
+        )
+        _snapshot.update { current ->
+            val updated = ArrayList<FallbackLogEntry>(MAX_FALLBACK_LOGS)
+            updated.add(entry)
+            val keep = (MAX_FALLBACK_LOGS - 1).coerceAtMost(current.fallbackLogs.size)
+            for (i in 0 until keep) {
+                updated.add(current.fallbackLogs[i])
+            }
+            current.copy(fallbackLogs = updated)
+        }
+    }
+
+    fun clearFallbackLogs() {
+        _snapshot.update { it.copy(fallbackLogs = emptyList()) }
     }
 
     fun onConnectionClosed(): Int {

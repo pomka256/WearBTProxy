@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">WearBTProxy</string>
-    <string name="subtitle_header">Bluetooth-мост для Wear OS без Wi-Fi и Hotspot</string>
+    <string name="subtitle_header">Bluetooth-мост без Wi-Fi и Hotspot</string>
 
     <string name="status_disabled">Выключен</string>
     <string name="status_no_watch">Нет связи с часами</string>
@@ -25,9 +25,12 @@
     <string name="watch_stats">Каналов: %1$d | ↑ %2$s  ↓ %3$s</string>
     <string name="watch_stats_with_fallback">Каналов: %1$d | Прямых: %2$d | ↑ %3$s  ↓ %4$s</string>
     <string name="metric_channels">Каналы</string>
-    <string name="metric_upload">Отправлено</string>
-    <string name="metric_download">Получено</string>
+    <string name="metric_upload">Отпр.</string>
+    <string name="metric_download">Получ.</string>
     <string name="btn_disable_battery_short">Открыть</string>
+    <string name="fallback_log_title">Лог доменов (%1$d)</string>
+    <string name="fallback_log_empty">Прямых запросов пока нет. Откройте Gemini на часах и проверьте здесь.</string>
+    <string name="fallback_log_clear">Очистить</string>
     <string name="btn_e2e_test">Тест соединения через часы</string>
     <string name="btn_e2e_testing">Проверка через часы…</string>
     <string name="last_error_prefix">Последняя ошибка: %1$s</string>

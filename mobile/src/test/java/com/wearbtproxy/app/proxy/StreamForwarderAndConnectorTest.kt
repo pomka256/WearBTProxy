@@ -102,4 +102,22 @@ class StreamForwarderAndConnectorTest {
             executor.shutdownNow()
         }
     }
+
+    @Test
+    fun fallbackDomainLog_capsAtMaxAndOrdersNewestFirst() {
+        PhoneProxyState.clearFallbackLogs()
+        for (i in 1..(PhoneProxyState.MAX_FALLBACK_LOGS + 3)) {
+            PhoneProxyState.recordFallbackAttempt(
+                host = "host$i.example:443",
+                resolvedIp = "1.2.3.$i",
+                ok = true
+            )
+        }
+        val logs = PhoneProxyState.snapshot.value.fallbackLogs
+        assertEquals(PhoneProxyState.MAX_FALLBACK_LOGS, logs.size)
+        assertEquals("host15.example:443", logs.first().host)
+        assertEquals("host4.example:443", logs.last().host)
+        PhoneProxyState.clearFallbackLogs()
+        assertEquals(0, PhoneProxyState.snapshot.value.fallbackLogs.size)
+    }
 }
