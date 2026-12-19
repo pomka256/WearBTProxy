@@ -14,6 +14,16 @@
 
 ---
 
+## Интерфейс
+
+> Превью срендерено 1:1 по текущему Compose-коду (`:mobile`, `:wear` и плитка Wear OS).
+
+| Телефон (Android) | Часы и плитка (Wear OS) |
+| :---: | :---: |
+| <img src="docs/screenshots/phone-ru.png" alt="Интерфейс WearBTProxy на Android" width="260"> | <img src="docs/screenshots/watch-tile-ru.png" alt="Интерфейс WearBTProxy и плитка на Wear OS" width="460"> |
+
+---
+
 ## Зачем нужен WearBTProxy (сравнение с альтернативами)
 
 На смартфонах с активным VPN (TUN-интерфейс) стандартный Bluetooth-интернет Wear OS обычно идёт мимо VPN телефона или ломается на DNS/маршрутизации.
@@ -151,6 +161,16 @@ adb shell settings put global http_proxy :0
 **WearBTProxy** is a lightweight, standalone open-source Bluetooth bridge for **Samsung Galaxy Watch**, **Google Pixel Watch**, and other **Wear OS** watches. It forwards Wear OS system HTTP proxy traffic over **Bluetooth** (`ChannelClient`) straight to a local VPN/proxy running on your paired Android phone — **no Wi-Fi, no Mobile Hotspot, and no VPN app needed on the watch**.
 
 Designed specifically to make **Gemini / Google Assistant** and other network-dependent Wear OS apps work reliably on cellular data through your phone's VPN (`v2rayNG`, `Happ`, `NekoBox`, `Clash`, etc.).
+
+---
+
+## Interface
+
+> Previews rendered 1:1 from the current Compose layout (`:mobile`, `:wear`, and Wear OS tile).
+
+| Phone (Android) | Watch & Tile (Wear OS) |
+| :---: | :---: |
+| <img src="docs/screenshots/phone-en.png" alt="WearBTProxy Android UI" width="260"> | <img src="docs/screenshots/watch-tile-en.png" alt="WearBTProxy Wear OS app and tile" width="460"> |
 
 ---
 
